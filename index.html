@@ -41,7 +41,7 @@
 <body>
 <section class="view active" id="gallery" aria-label="摄影影集">
  <div class="webgl" id="gallery-scene"></div>
- <div class="view-copy"><div class="side-note left">洋 / 个人视觉档案</div><div class="side-note right">摄影 · 技术 · 日常</div><div class="gallery-brand">YANG<span style="color:var(--warm)">.</span></div><div class="gallery-sub">用镜头记录，值得记住的瞬间。</div><div class="gallery-caption" id="gallery-caption"><strong>上海 · 城市印象</strong><span>摄影记录</span></div><div class="gallery-hint" id="gallery-hint">拖动旋转 · 点击查看作品</div><div class="gallery-counter">001 / 004</div></div>
+ <div class="view-copy"><div class="side-note left">洋 / 个人视觉档案</div><div class="side-note right">摄影 · 技术 · 日常</div><div class="gallery-brand">YANG<span style="color:var(--warm)">.</span></div><div class="gallery-sub">用镜头记录，值得记住的瞬间。</div><div class="gallery-caption" id="gallery-caption"><strong>上海 · 城市印象</strong><span>摄影记录</span></div><div class="gallery-hint" id="gallery-hint">拖动旋转 · 点击查看作品</div><div class="gallery-counter" id="gallery-counter"></div></div>
 </section>
 <section class="view" id="projects" aria-label="作品档案">
  <div class="section-heading"><small>SELECTED WORKS · 作品档案</small><h1>城市，光影与观察。</h1></div>
@@ -66,10 +66,16 @@ const works=[
  {src:'images/oriental-pearl-close.webp',title:'东方明珠 · 仰望',category:'城市建筑',desc:'从城市的近处抬头仰望，东方明珠在蓝天与云层之间形成清晰的垂直线条。'},
  {src:'images/lujiazui-day.webp',title:'陆家嘴 · 天际线',category:'城市风光',desc:'黄浦江对岸的城市天际线，在日光与云层之间展现建筑群的层次。'},
  {src:'images/lujiazui-night.webp',title:'陆家嘴 · 夜色',category:'夜景摄影',desc:'夜幕降临后，城市灯光勾勒出陆家嘴的轮廓，记录城市另一种气氛。'},
- {src:'./IMG_20260501_052708.jpg',title:'城市记录 · 2026.05.01',category:'个人随拍',desc:'记录于 2026 年 5 月 1 日。'},
- {src:'./IMG_20260529_215206.jpg',title:'城市记录 · 2026.05.29',category:'个人随拍',desc:'记录于 2026 年 5 月 29 日。'}
+ {src:'images/work-04.jpg',title:'古塔 · 林间',category:'古建园林',desc:'绿荫环抱中的多层古塔，与远处的城市天际线隔水相望。'},
+ {src:'images/work-05.jpg',title:'彼岸花 · 特写',category:'花卉微距',desc:'红色花瓣在青草间舒展，记录植物安静而浓烈的色彩。'},
+ {src:'images/work-06.jpg',title:'江面 · 倒影',category:'城市风光',desc:'楼宇与树影落入平静水面，城市在倒影里形成另一种构图。'},
+ {src:'images/work-07.jpg',title:'暖色 · 人像',category:'人像',desc:'室内暖光下的人物肖像，柔和色调记录日常瞬间。'},
+ {src:'images/work-08.jpg',title:'湖面 · 日出',category:'风光摄影',desc:'红日缓缓升上湖面，远山与云霞被晨光染成暖橙。'},
+ {src:'images/work-09.jpg',title:'白梅 · 枝头',category:'花卉春景',desc:'梅花在蓝天下舒展枝桠，留白里透出早春的气息。'},
+ {src:'images/work-10.jpg',title:'远山 · 落日',category:'山景落日',desc:'落日悬在朦胧山影之上，天色由暖橙慢慢沉向暮色。'}
 ];
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let activeView=location.hash.slice(1)||'gallery',aboutLoopActive=false,mouseX=0,mouseY=0;
+const gcEl=$('gallery-counter'); if(gcEl) gcEl.textContent='001 / '+String(works.length).padStart(3,'0');
 const state={gallery:false,about:false,renderer:null,scene:null,camera:null,group:null,meshes:[],raycaster:new THREE.Raycaster(),pointer:new THREE.Vector2(),drag:false,down:null,selected:null,overview:false,bot:null,aboutRenderer:null,aboutScene:null,aboutCamera:null,eyes:[],halo:null,lastBlink:0};
 function rendererFor(el,alpha=true){const r=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,alpha,powerPreference:'high-performance'});r.setPixelRatio(Math.min(devicePixelRatio||1,2));r.setSize(innerWidth,innerHeight);r.outputColorSpace=THREE.SRGBColorSpace;r.setClearColor(0x0c0c0d,alpha?0:1);el.appendChild(r.domElement);return r}
 function texture(src,success,failure){new THREE.TextureLoader().load(src,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;success(t)},undefined,()=>failure?.())}
