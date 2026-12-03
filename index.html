@@ -66,7 +66,8 @@ const works=[
  {src:'images/oriental-pearl-close.webp',title:'东方明珠 · 仰望',category:'城市建筑',desc:'从城市的近处抬头仰望，东方明珠在蓝天与云层之间形成清晰的垂直线条。'},
  {src:'images/lujiazui-day.webp',title:'陆家嘴 · 天际线',category:'城市风光',desc:'黄浦江对岸的城市天际线，在日光与云层之间展现建筑群的层次。'},
  {src:'images/lujiazui-night.webp',title:'陆家嘴 · 夜色',category:'夜景摄影',desc:'夜幕降临后，城市灯光勾勒出陆家嘴的轮廓，记录城市另一种气氛。'},
- {src:'./IMG_20260501_052708.jpg',title:'城市记录 · 2026.05.01',category:'摄影记录',desc:'记录于 2026 年 5 月 1 日。'}
+ {src:'./IMG_20260501_052708.jpg',title:'城市记录 · 2026.05.01',category:'摄影记录',desc:'记录于 2026 年 5 月 1 日。'},
+ {src:'./IMG_20260529_215206.jpg',title:'城市记录 · 2026.05.29',category:'摄影记录',desc:'记录于 2026 年 5 月 29 日。'}
 ];
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let activeView=location.hash.slice(1)||'gallery',aboutLoopActive=false,mouseX=0,mouseY=0;
 const state={gallery:false,about:false,renderer:null,scene:null,camera:null,group:null,meshes:[],raycaster:new THREE.Raycaster(),pointer:new THREE.Vector2(),drag:false,down:null,selected:null,overview:false,bot:null,aboutRenderer:null,aboutScene:null,aboutCamera:null,eyes:[],halo:null,lastBlink:0};
