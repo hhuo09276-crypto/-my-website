@@ -103,8 +103,12 @@ function setupAboutInteractions(){
  if(state.aboutEventController)return;
  const controller=new AbortController(),opts={signal:controller.signal},about=$('about'),scroller=about.querySelector('.text-track-window');
  state.aboutEventController=controller;
- about.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse')return;
+ window.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||activeView!=='about')return;
+  const rect=about.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom){
+   state.aboutPointer.active=false;mouseX=0;mouseY=0;return;
+  }
   state.aboutPointer.x=e.clientX;state.aboutPointer.y=e.clientY;state.aboutPointer.active=true;
   mouseX=(e.clientX/innerWidth-.5)*2;mouseY=(e.clientY/innerHeight-.5)*2;
  },opts);
