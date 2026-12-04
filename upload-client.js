@@ -1,0 +1,285 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const config = window.SITE_UPLOAD_CONFIG || {};
+  const apiBase = String(config.apiBaseUrl || "").trim().replace(/\/+$/, "");
+  const SESSION_KEY = "yang-photo-upload-session";
+  const MAX_FILE_BYTES = 25 * 1024 * 1024;
+  const allowedExtensions = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif", "bmp", "tif", "tiff"]);
+
+  const overlay = $("upload-overlay");
+  const openButton = $("upload-open");
+  const closeButton = $("upload-close");
+  const loginButton = $("upload-login");
+  const logoutButton = $("upload-logout");
+  const authStatus = $("upload-auth-status");
+  const fileArea = $("upload-file-area");
+  const fileInput = $("upload-input");
+  const dropZone = $("upload-drop-zone");
+  const fileList = $("upload-file-list");
+  const progress = $("upload-progress");
+  const results = $("upload-results");
+  const submitButton = $("upload-submit");
+
+  if (!overlay || !openButton || !closeButton || !loginButton || !authStatus) return;
+
+  let sessionId = "";
+  let currentUser = "";
+  let selectedFiles = [];
+  let busy = false;
+
+  function consumeAuthFragment() {
+    const hash = window.location.hash.slice(1);
+    if (!hash) return;
+    const params = new URLSearchParams(hash);
+    const receivedSession = params.get("upload-session");
+    const errorCode = params.get("upload-error");
+    if (receivedSession && /^[A-Za-z0-9_-]{40,60}$/.test(receivedSession)) {
+      sessionStorage.setItem(SESSION_KEY, receivedSession);
+      history.replaceState(null, "", window.location.pathname + window.location.search + "#gallery");
+      openModal();
+      setProgress("GitHub 登录已完成，正在验证上传权限……");
+    } else if (errorCode) {
+      history.replaceState(null, "", window.location.pathname + window.location.search + "#gallery");
+      openModal();
+      const messages = {
+        cancelled: "你取消了 GitHub 授权。",
+        not_allowed: "当前 GitHub 账号不是网站管理员账号。",
+        app_not_installed: "GitHub App 尚未安装到网站仓库，或缺少 Contents 写入权限。",
+        invalid_state: "授权校验未通过，请重新登录。",
+        oauth_failed: "GitHub 授权失败，请重新尝试。",
+        server_setup: "上传服务配置不完整，请检查 Cloudflare Worker 设置。"
+      };
+      setProgress(messages[errorCode] || "登录没有完成，请重新尝试。");
+    }
+  }
+
+  function openModal() {
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+    $("menu-panel")?.classList.remove("open");
+    $("menu-button")?.classList.remove("open");
+  }
+
+  function closeModal() {
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+
+  function setProgress(message) {
+    if (progress) progress.textContent = message || "";
+  }
+
+  function showResult(message, href) {
+    const row = document.createElement("div");
+    const label = document.createElement("span");
+    label.textContent = message;
+    row.appendChild(label);
+    if (href) {
+      const link = document.createElement("a");
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "在 GitHub 中查看";
+      row.appendChild(link);
+    }
+    results.appendChild(row);
+  }
+
+  function formatSize(size) {
+    if (size < 1024 * 1024) return (size / 1024).toFixed(0) + " KB";
+    return (size / 1024 / 1024).toFixed(2) + " MB";
+  }
+
+  function fileExtension(file) {
+    const name = file.name || "";
+    const index = name.lastIndexOf(".");
+    return index >= 0 ? name.slice(index + 1).toLowerCase() : "";
+  }
+
+  function renderFiles() {
+    fileList.replaceChildren();
+    selectedFiles.forEach((file) => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      const size = document.createElement("span");
+      name.textContent = file.name;
+      size.className = "upload-file-size";
+      size.textContent = formatSize(file.size);
+      item.append(name, size);
+      fileList.appendChild(item);
+    });
+    submitButton.disabled = busy || !sessionId || selectedFiles.length === 0;
+  }
+
+  async function apiRequest(path, options) {
+    const response = await fetch(apiBase + path, {
+      ...options,
+      headers: {
+        ...(options && options.headers ? options.headers : {}),
+        Authorization: "Bearer " + sessionId
+      },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionId = "";
+        currentUser = "";
+        updateAuthUi();
+      }
+      throw new Error(data.error || "请求失败（" + response.status + "）");
+    }
+    return data;
+  }
+
+  function updateAuthUi() {
+    const configured = Boolean(apiBase);
+    loginButton.hidden = Boolean(sessionId);
+    logoutButton.hidden = !sessionId;
+    fileArea.hidden = !sessionId;
+    if (!configured) {
+      loginButton.disabled = true;
+      authStatus.textContent = "上传服务尚未连接。完成 cloudflare/UPLOAD_SETUP.md 中的 Cloudflare 与 GitHub App 配置后，把 Worker 地址填入 upload-config.js。";
+    } else if (sessionId) {
+      loginButton.disabled = true;
+      authStatus.textContent = "已登录 GitHub：" + currentUser + "。本次上传会写入仓库 images/ 文件夹。";
+    } else {
+      loginButton.disabled = false;
+      authStatus.textContent = "尚未登录。只有指定的 GitHub 账号可以上传。";
+    }
+    renderFiles();
+  }
+
+  async function verifySession() {
+    if (!apiBase) {
+      updateAuthUi();
+      return;
+    }
+    sessionId = sessionStorage.getItem(SESSION_KEY) || "";
+    if (!sessionId) {
+      updateAuthUi();
+      return;
+    }
+    try {
+      const data = await apiRequest("/api/me", { method: "GET" });
+      currentUser = data.login || "";
+    } catch (error) {
+      sessionId = "";
+      currentUser = "";
+      setProgress(error.message);
+    }
+    updateAuthUi();
+  }
+
+  function selectFiles(files) {
+    selectedFiles = Array.from(files || []).filter((file) => {
+      const valid = allowedExtensions.has(fileExtension(file));
+      if (!valid) showResult("已跳过不支持的文件：" + file.name);
+      return valid;
+    });
+    results.replaceChildren();
+    setProgress(selectedFiles.length ? "已选择 " + selectedFiles.length + " 张图片。" : "请选择图片文件。");
+    renderFiles();
+  }
+
+  async function uploadSelectedFiles() {
+    if (busy || !sessionId || !selectedFiles.length) return;
+    busy = true;
+    submitButton.disabled = true;
+    fileInput.disabled = true;
+    let success = 0;
+    let failed = 0;
+
+    for (let index = 0; index < selectedFiles.length; index += 1) {
+      const file = selectedFiles[index];
+      if (file.size > MAX_FILE_BYTES) {
+        failed += 1;
+        showResult("未上传（超过 25 MB）： " + file.name);
+        continue;
+      }
+      setProgress("正在上传 " + (index + 1) + "/" + selectedFiles.length + "：" + file.name);
+      try {
+        const data = await apiRequest("/api/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": file.type || "application/octet-stream",
+            "X-Upload-Filename": encodeURIComponent(file.name)
+          },
+          body: file
+        });
+        success += 1;
+        const path = String(data.path || "");
+        const href = path
+          ? "https://github.com/hhuo09276-crypto/-my-website/blob/main/" + path.split("/").map(encodeURIComponent).join("/")
+          : "";
+        showResult("已保存：" + path, href);
+      } catch (error) {
+        failed += 1;
+        showResult("上传失败：" + file.name + " — " + error.message);
+      }
+    }
+
+    busy = false;
+    fileInput.disabled = false;
+    selectedFiles = [];
+    fileInput.value = "";
+    renderFiles();
+    setProgress("处理完成：成功 " + success + " 张，失败 " + failed + " 张。原图文件不会被压缩或转码。");
+  }
+
+  openButton.addEventListener("click", openModal);
+  closeButton.addEventListener("click", closeModal);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && overlay.classList.contains("open")) closeModal();
+  });
+
+  loginButton.addEventListener("click", () => {
+    if (!apiBase) {
+      setProgress("上传服务尚未配置，请先完成 Cloudflare Worker 部署。");
+      return;
+    }
+    window.location.assign(apiBase + "/auth/login");
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await apiRequest("/api/logout", { method: "POST" });
+    } catch (error) {
+      setProgress("退出时服务器返回：" + error.message);
+    }
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionId = "";
+    currentUser = "";
+    updateAuthUi();
+    setProgress("已退出登录。");
+  });
+
+  fileInput.addEventListener("change", () => selectFiles(fileInput.files));
+  dropZone.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      fileInput.click();
+    }
+  });
+  ["dragenter", "dragover"].forEach((name) => dropZone.addEventListener(name, (event) => {
+    event.preventDefault();
+    dropZone.classList.add("dragging");
+  }));
+  ["dragleave", "drop"].forEach((name) => dropZone.addEventListener(name, (event) => {
+    event.preventDefault();
+    dropZone.classList.remove("dragging");
+  }));
+  dropZone.addEventListener("drop", (event) => selectFiles(event.dataTransfer?.files));
+  submitButton.addEventListener("click", uploadSelectedFiles);
+
+  consumeAuthFragment();
+  updateAuthUi();
+  verifySession();
+})();
