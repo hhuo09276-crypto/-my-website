@@ -4,8 +4,8 @@ compatibility_date = "2026-12-04"
 workers_dev = true
 
 [vars]
-SITE_ORIGIN = "https://hhuo09276.github.io"
-SITE_RETURN_URL = "https://hhuo09276.github.io/-my-website/"
+SITE_ORIGIN = "https://hhuo09276-crypto.github.io"
+SITE_RETURN_URL = "https://hhuo09276-crypto.github.io/-my-website/"
 ALLOWED_GITHUB_LOGIN = "hhuo09276-crypto"
 
 [secrets]
