@@ -386,6 +386,15 @@
             href
           );
         });
+
+        if (!published) {
+          const pendingFiles = batches.slice(index + 1).flat();
+          pendingFiles.forEach((file) => {
+            failed += 1;
+            showResult("暂未上传（上一批网站发布尚未确认，请稍后重新选择）：" + file.name);
+          });
+          break;
+        }
       } catch (error) {
         failed += batch.length;
         batch.forEach((file) => showResult("上传或发布失败：" + file.name + " — " + error.message));

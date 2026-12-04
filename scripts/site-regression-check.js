@@ -72,6 +72,9 @@ check('Uploader waits for the deployed manifest and image assets before confirmi
   uploadClient.includes('async function waitForPublishedWorks') &&
   uploadClient.includes('data/portfolio.json') &&
   uploadClient.includes('method: "HEAD"'));
+check('Uploader pauses later batches if the previous batch is not yet published',
+  uploadClient.includes('if (!published)') &&
+  uploadClient.includes('batches.slice(index + 1).flat()'));
 check('Batch uploader respects file, size, and count limits',
   uploadClient.includes('MAX_BATCH_BYTES') &&
   uploadClient.includes('MAX_BATCH_FILES') &&
