@@ -1,0 +1,434 @@
+const OWNER = "hhuo09276-crypto";
+const REPOSITORY = "-my-website";
+const BRANCH = "main";
+const IMAGE_DIRECTORY = "images";
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const SESSION_LIFETIME_SECONDS = 60 * 60;
+const API_VERSION = "2026-03-10";
+const IMAGE_EXTENSIONS = new Set([
+  "jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif", "bmp", "tif", "tiff"
+]);
+
+function jsonResponse(request, env, payload, status = 200) {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  const origin = request.headers.get("Origin");
+  if (origin && origin === env.SITE_ORIGIN) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Vary", "Origin");
+  }
+  return new Response(JSON.stringify(payload), { status, headers });
+}
+
+function corsHeaders(origin, env) {
+  const headers = new Headers({
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Upload-Filename",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin"
+  });
+  if (origin === env.SITE_ORIGIN) headers.set("Access-Control-Allow-Origin", origin);
+  return headers;
+}
+
+function randomBase64Url(byteLength = 32) {
+  const bytes = crypto.getRandomValues(new Uint8Array(byteLength));
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function createCodeChallenge(verifier) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const bytes = new Uint8Array(digest);
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function readCookies(request) {
+  const header = request.headers.get("Cookie") || "";
+  const entries = header.split(";").map((part) => part.trim()).filter(Boolean);
+  const result = {};
+  for (const entry of entries) {
+    const splitAt = entry.indexOf("=");
+    if (splitAt > 0) result[entry.slice(0, splitAt)] = entry.slice(splitAt + 1);
+  }
+  return result;
+}
+
+function clearOAuthCookies(headers) {
+  headers.append("Set-Cookie", "photo_oauth_state=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+  headers.append("Set-Cookie", "photo_oauth_verifier=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+}
+
+function redirectToSite(env, fragmentKey, fragmentValue) {
+  const target = new URL(env.SITE_RETURN_URL);
+  target.hash = new URLSearchParams([[fragmentKey, fragmentValue]]).toString();
+  return Response.redirect(target.toString(), 303);
+}
+
+function isConfigured(env) {
+  return Boolean(
+    env.GITHUB_APP_CLIENT_ID &&
+    env.GITHUB_APP_CLIENT_SECRET &&
+    env.SESSION_SECRET &&
+    env.ALLOWED_GITHUB_LOGIN &&
+    env.SITE_ORIGIN &&
+    env.SITE_RETURN_URL
+  );
+}
+
+async function sessionCryptoKey(env) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.SESSION_SECRET));
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptSession(env, data) {
+  const key = await sessionCryptoKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plaintext = new TextEncoder().encode(JSON.stringify(data));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext);
+  const combined = new Uint8Array(iv.length + ciphertext.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(ciphertext), iv.length);
+  let binary = "";
+  for (let index = 0; index < combined.length; index += 1) binary += String.fromCharCode(combined[index]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function decryptSession(env, value) {
+  if (!value || value.length < 60 || value.length > 3000) return null;
+  try {
+    const combined = base64UrlToBytes(value);
+    if (combined.length < 30) return null;
+    const iv = combined.slice(0, 12);
+    const ciphertext = combined.slice(12);
+    const key = await sessionCryptoKey(env);
+    const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    const session = JSON.parse(new TextDecoder().decode(plaintext));
+    if (!session.accessToken || !session.login || !session.expiresAt || session.expiresAt <= Date.now()) return null;
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+async function githubRequest(path, accessToken, init = {}) {
+  const headers = new Headers(init.headers || {});
+  headers.set("Accept", "application/vnd.github+json");
+  headers.set("Authorization", "Bearer " + accessToken);
+  headers.set("X-GitHub-Api-Version", API_VERSION);
+  headers.set("User-Agent", "yang-photo-uploader");
+  const response = await fetch("https://api.github.com" + path, { ...init, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || "GitHub API request failed");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function hasWriteInstallation(accessToken) {
+  const data = await githubRequest("/user/installations?per_page=100", accessToken);
+  for (const installation of data.installations || []) {
+    if (String(installation.account?.login || "").toLowerCase() !== OWNER.toLowerCase()) continue;
+    if (installation.permissions?.contents !== "write") continue;
+    const repositories = await githubRequest(
+      "/user/installations/" + installation.id + "/repositories?per_page=100",
+      accessToken
+    );
+    const found = (repositories.repositories || []).some((repository) =>
+      String(repository.full_name || "").toLowerCase() === (OWNER + "/" + REPOSITORY).toLowerCase()
+    );
+    if (found) return true;
+  }
+  return false;
+}
+
+async function readLimitedBody(request) {
+  if (!request.body) throw new Error("未收到文件内容。");
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const item = await reader.read();
+    if (item.done) break;
+    total += item.value.byteLength;
+    if (total > MAX_FILE_BYTES) {
+      await reader.cancel();
+      const error = new Error("单张图片不能超过 25 MB。");
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(item.value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+function bytesToBase64(bytes) {
+  let result = "";
+  const chunkSize = 0x6000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
+    let binary = "";
+    for (let index = 0; index < chunk.length; index += 0x4000) {
+      binary += String.fromCharCode(...chunk.subarray(index, Math.min(index + 0x4000, chunk.length)));
+    }
+    result += btoa(binary);
+  }
+  return result;
+}
+
+function safeImageName(encodedName) {
+  let original;
+  try {
+    original = decodeURIComponent(encodedName || "");
+  } catch {
+    return null;
+  }
+  const cleaned = original
+    .normalize("NFC")
+    .replace(/[\\/\u0000-\u001f\u007f]/g, "_")
+    .replace(/\.\.+/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  if (!cleaned || cleaned.length > 160) return null;
+  const dot = cleaned.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const extension = cleaned.slice(dot + 1).toLowerCase();
+  if (!IMAGE_EXTENSIONS.has(extension)) return null;
+  return cleaned;
+}
+
+async function currentSession(request, env) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+([A-Za-z0-9_-]+)$/i);
+  if (!match) return null;
+  return decryptSession(env, match[1]);
+}
+
+async function beginLogin(request, env) {
+  if (!isConfigured(env)) return new Response("Cloudflare Worker 尚未配置完整的 Secrets 和变量。", { status: 503 });
+  const state = randomBase64Url(32);
+  const verifier = randomBase64Url(48);
+  const challenge = await createCodeChallenge(verifier);
+  const callbackUrl = new URL("/auth/callback", request.url).toString();
+  const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
+  authorizeUrl.searchParams.set("client_id", env.GITHUB_APP_CLIENT_ID);
+  authorizeUrl.searchParams.set("redirect_uri", callbackUrl);
+  authorizeUrl.searchParams.set("state", state);
+  authorizeUrl.searchParams.set("code_challenge", challenge);
+  authorizeUrl.searchParams.set("code_challenge_method", "S256");
+  authorizeUrl.searchParams.set("allow_signup", "false");
+  authorizeUrl.searchParams.set("login", env.ALLOWED_GITHUB_LOGIN);
+
+  const headers = new Headers({
+    "Location": authorizeUrl.toString(),
+    "Cache-Control": "no-store"
+  });
+  headers.append("Set-Cookie", "photo_oauth_state=" + state + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600");
+  headers.append("Set-Cookie", "photo_oauth_verifier=" + verifier + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600");
+  return new Response(null, { status: 302, headers });
+}
+
+async function finishLogin(request, env) {
+  const url = new URL(request.url);
+  const cookies = readCookies(request);
+  const state = url.searchParams.get("state") || "";
+  const code = url.searchParams.get("code") || "";
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  clearOAuthCookies(headers);
+
+  if (url.searchParams.has("error")) {
+    headers.set("Location", new URL("#upload-error=cancelled", env.SITE_RETURN_URL).toString());
+    return new Response(null, { status: 303, headers });
+  }
+  if (!state || !code || !cookies.photo_oauth_state || state !== cookies.photo_oauth_state || !cookies.photo_oauth_verifier) {
+    headers.set("Location", new URL("#upload-error=invalid_state", env.SITE_RETURN_URL).toString());
+    return new Response(null, { status: 303, headers });
+  }
+
+  const callbackUrl = new URL("/auth/callback", request.url).toString();
+  const form = new URLSearchParams({
+    client_id: env.GITHUB_APP_CLIENT_ID,
+    client_secret: env.GITHUB_APP_CLIENT_SECRET,
+    code,
+    redirect_uri: callbackUrl,
+    code_verifier: cookies.photo_oauth_verifier
+  });
+  const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    method: "POST",
+    headers: {
+      "Accept": "application/json",
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: form
+  });
+  const tokenData = await tokenResponse.json().catch(() => ({}));
+  if (!tokenResponse.ok || tokenData.error || !tokenData.access_token) {
+    headers.set("Location", new URL("#upload-error=oauth_failed", env.SITE_RETURN_URL).toString());
+    return new Response(null, { status: 303, headers });
+  }
+
+  let user;
+  try {
+    user = await githubRequest("/user", tokenData.access_token);
+    if (String(user.login || "").toLowerCase() !== env.ALLOWED_GITHUB_LOGIN.toLowerCase()) {
+      headers.set("Location", new URL("#upload-error=not_allowed", env.SITE_RETURN_URL).toString());
+      return new Response(null, { status: 303, headers });
+    }
+    const allowed = await hasWriteInstallation(tokenData.access_token);
+    if (!allowed) {
+      headers.set("Location", new URL("#upload-error=app_not_installed", env.SITE_RETURN_URL).toString());
+      return new Response(null, { status: 303, headers });
+    }
+  } catch {
+    headers.set("Location", new URL("#upload-error=oauth_failed", env.SITE_RETURN_URL).toString());
+    return new Response(null, { status: 303, headers });
+  }
+
+  const expiresAt = Date.now() + SESSION_LIFETIME_SECONDS * 1000;
+  const sessionToken = await encryptSession(env, {
+    login: user.login,
+    accessToken: tokenData.access_token,
+    expiresAt
+  });
+  const target = new URL(env.SITE_RETURN_URL);
+  target.hash = new URLSearchParams([["upload-session", sessionToken]]).toString();
+  headers.set("Location", target.toString());
+  return new Response(null, { status: 303, headers });
+}
+
+async function handleApi(request, env, pathname) {
+  const origin = request.headers.get("Origin");
+  if (origin !== env.SITE_ORIGIN) return jsonResponse(request, env, { error: "来源校验失败。" }, 403);
+
+  const session = await currentSession(request, env);
+  if (!session) return jsonResponse(request, env, { error: "登录已过期，请重新使用 GitHub 登录。" }, 401);
+
+  if (pathname === "/api/me" && request.method === "GET") {
+    return jsonResponse(request, env, {
+      login: session.login,
+      expiresAt: session.expiresAt
+    });
+  }
+
+  if (pathname === "/api/logout" && request.method === "POST") {
+    return jsonResponse(request, env, { success: true });
+  }
+
+  if (pathname === "/api/upload" && request.method === "POST") {
+    const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
+    if (contentType && !contentType.startsWith("image/") && contentType !== "application/octet-stream") {
+      return jsonResponse(request, env, { error: "只接受图片文件。" }, 415);
+    }
+
+    const fileName = safeImageName(request.headers.get("X-Upload-Filename") || "");
+    if (!fileName) return jsonResponse(request, env, { error: "文件名或图片格式不受支持。" }, 400);
+
+    let bytes;
+    try {
+      bytes = await readLimitedBody(request);
+    } catch (error) {
+      return jsonResponse(request, env, { error: error.message || "读取文件失败。" }, error.status || 400);
+    }
+    if (!bytes.length) return jsonResponse(request, env, { error: "图片文件为空。" }, 400);
+
+    const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, "");
+    const suffix = randomBase64Url(5).toLowerCase();
+    const path = IMAGE_DIRECTORY + "/" + timestamp + "-" + suffix + "-" + fileName;
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    let uploaded;
+    try {
+      uploaded = await fetch(
+        "https://api.github.com/repos/" + OWNER + "/" + REPOSITORY + "/contents/" + encodedPath,
+        {
+          method: "PUT",
+          headers: {
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + session.accessToken,
+            "X-GitHub-Api-Version": API_VERSION,
+            "User-Agent": "yang-photo-uploader",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "Upload image: " + fileName,
+            content: bytesToBase64(bytes),
+            branch: BRANCH
+          })
+        }
+      );
+    } catch {
+      return jsonResponse(request, env, { error: "连接 GitHub 失败，请稍后重试。" }, 502);
+    }
+
+    const result = await uploaded.json().catch(() => ({}));
+    if (!uploaded.ok) {
+      if (uploaded.status === 401) {
+        return jsonResponse(request, env, { error: "GitHub 登录令牌已失效，请重新登录。" }, 401);
+      }
+      const message = uploaded.status === 403
+        ? "GitHub App 缺少该仓库的 Contents 写入权限。"
+        : (result.message || "GitHub 保存失败。");
+      return jsonResponse(request, env, { error: message }, uploaded.status >= 400 && uploaded.status < 500 ? uploaded.status : 502);
+    }
+
+    return jsonResponse(request, env, {
+      success: true,
+      path,
+      commitSha: result.commit?.sha || "",
+      fileUrl: result.content?.html_url || ""
+    }, 201);
+  }
+
+  return jsonResponse(request, env, { error: "接口不存在。" }, 404);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const pathname = url.pathname;
+
+    if (pathname.startsWith("/api/") && request.method === "OPTIONS") {
+      const origin = request.headers.get("Origin");
+      if (origin !== env.SITE_ORIGIN) return new Response(null, { status: 403 });
+      return new Response(null, { status: 204, headers: corsHeaders(origin, env) });
+    }
+
+    if (pathname === "/auth/login" && request.method === "GET") return beginLogin(request, env);
+    if (pathname === "/auth/callback" && request.method === "GET") {
+      if (!isConfigured(env)) return new Response("Cloudflare Worker 尚未配置完整。", { status: 503 });
+      return finishLogin(request, env);
+    }
+
+    if (pathname.startsWith("/api/") && ["GET", "POST"].includes(request.method)) {
+      if (!isConfigured(env)) return jsonResponse(request, env, { error: "上传服务尚未配置完整。" }, 503);
+      return handleApi(request, env, pathname);
+    }
+
+    return new Response("Yang photo upload service", {
+      status: 200,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+    });
+  }
+};
