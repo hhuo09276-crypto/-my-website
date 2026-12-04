@@ -35,7 +35,7 @@
     const params = new URLSearchParams(hash);
     const receivedSession = params.get("upload-session");
     const errorCode = params.get("upload-error");
-    if (receivedSession && /^[A-Za-z0-9_-]{40,60}$/.test(receivedSession)) {
+    if (receivedSession && /^[A-Za-z0-9_-]{60,3000}$/.test(receivedSession)) {
       sessionStorage.setItem(SESSION_KEY, receivedSession);
       history.replaceState(null, "", window.location.pathname + window.location.search + "#gallery");
       openModal();
@@ -247,17 +247,12 @@
     window.location.assign(apiBase + "/auth/login");
   });
 
-  logoutButton.addEventListener("click", async () => {
-    try {
-      await apiRequest("/api/logout", { method: "POST" });
-    } catch (error) {
-      setProgress("退出时服务器返回：" + error.message);
-    }
+  logoutButton.addEventListener("click", () => {
     sessionStorage.removeItem(SESSION_KEY);
     sessionId = "";
     currentUser = "";
     updateAuthUi();
-    setProgress("已退出登录。");
+    setProgress("已在此浏览器退出。加密授权凭据将在 1 小时内自动失效。");
   });
 
   fileInput.addEventListener("change", () => selectFiles(fileInput.files));
