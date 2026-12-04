@@ -333,10 +333,6 @@ async function handleApi(request, env, pathname) {
     });
   }
 
-  if (pathname === "/api/logout" && request.method === "POST") {
-    return jsonResponse(request, env, { success: true });
-  }
-
   if (pathname === "/api/upload" && request.method === "POST") {
     const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
     if (contentType && !contentType.startsWith("image/") && contentType !== "application/octet-stream") {
