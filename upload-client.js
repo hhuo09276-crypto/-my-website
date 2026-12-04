@@ -73,6 +73,7 @@
 
   function showResult(message, href) {
     const row = document.createElement("div");
+    row.className = "upload-result-row";
     const label = document.createElement("span");
     label.textContent = message;
     row.appendChild(label);
@@ -85,6 +86,100 @@
       row.appendChild(link);
     }
     results.appendChild(row);
+    return row;
+  }
+
+  function addPortfolioAction(row, imagePath, fileName) {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "upload-secondary upload-add-project";
+    action.textContent = "加入作品集";
+
+    const form = document.createElement("form");
+    form.className = "upload-project-form";
+    form.hidden = true;
+
+    const makeField = (labelText, tagName, value, maxLength, placeholder) => {
+      const label = document.createElement("label");
+      label.className = "upload-project-field";
+      label.textContent = labelText;
+      const input = document.createElement(tagName);
+      if (tagName === "input") input.type = "text";
+      input.maxLength = maxLength;
+      input.value = value;
+      input.placeholder = placeholder || "";
+      if (tagName === "textarea") input.rows = 3;
+      input.required = labelText !== "作品说明";
+      label.appendChild(input);
+      return { label, input };
+    };
+
+    const defaultTitle = fileName.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 80);
+    const titleField = makeField("作品标题", "input", defaultTitle, 80, "为这张照片填写标题");
+    const categoryField = makeField("作品分类", "input", "摄影记录", 40, "例如：城市夜景");
+    const descField = makeField("作品说明", "textarea", "", 240, "可填写拍摄地点、时间或创作说明");
+    const controls = document.createElement("div");
+    controls.className = "upload-project-controls";
+    const saveButton = document.createElement("button");
+    saveButton.type = "submit";
+    saveButton.className = "upload-primary";
+    saveButton.textContent = "确认加入";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "upload-secondary";
+    cancelButton.textContent = "取消";
+    const feedback = document.createElement("p");
+    feedback.className = "upload-project-feedback";
+    feedback.setAttribute("aria-live", "polite");
+    controls.append(saveButton, cancelButton);
+    form.append(titleField.label, categoryField.label, descField.label, controls, feedback);
+
+    action.addEventListener("click", () => {
+      form.hidden = !form.hidden;
+      if (!form.hidden) titleField.input.focus();
+    });
+    cancelButton.addEventListener("click", () => {
+      form.hidden = true;
+      feedback.textContent = "";
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (busy || !sessionId) return;
+      const title = titleField.input.value.trim();
+      const category = categoryField.input.value.trim();
+      if (!title || !category) {
+        feedback.textContent = "请填写作品标题和分类。";
+        return;
+      }
+      saveButton.disabled = true;
+      cancelButton.disabled = true;
+      feedback.textContent = "正在保存作品集记录……";
+      try {
+        const data = await apiRequest("/api/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            path: imagePath,
+            title,
+            category,
+            desc: descField.input.value.trim()
+          })
+        });
+        feedback.textContent = data.alreadyAdded
+          ? "这张照片已经在作品集中。"
+          : "已加入作品集。刷新网站后会显示在首页 3D 影集和作品档案页面。";
+        action.textContent = "已加入作品集";
+        action.disabled = true;
+        form.hidden = true;
+      } catch (error) {
+        feedback.textContent = "加入失败：" + error.message;
+      } finally {
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+      }
+    });
+
+    row.append(action, form);
   }
 
   function formatSize(size) {
@@ -145,7 +240,7 @@
       authStatus.textContent = "上传服务尚未连接。完成 cloudflare/UPLOAD_SETUP.md 中的 Cloudflare 与 GitHub App 配置后，把 Worker 地址填入 upload-config.js。";
     } else if (sessionId) {
       loginButton.disabled = true;
-      authStatus.textContent = "已登录 GitHub：" + currentUser + "。本次上传会写入仓库 images/ 文件夹。";
+      authStatus.textContent = "已登录 GitHub：" + currentUser + "。上传后可将照片加入首页 3D 影集和作品档案。";
     } else {
       loginButton.disabled = false;
       authStatus.textContent = "尚未登录。只有指定的 GitHub 账号可以上传。";
@@ -215,7 +310,8 @@
         const href = path
           ? "https://github.com/hhuo09276-crypto/-my-website/blob/main/" + path.split("/").map(encodeURIComponent).join("/")
           : "";
-        showResult("已保存：" + path, href);
+        const row = showResult("已保存：" + path, href);
+        if (path) addPortfolioAction(row, path, file.name);
       } catch (error) {
         failed += 1;
         showResult("上传失败：" + file.name + " — " + error.message);

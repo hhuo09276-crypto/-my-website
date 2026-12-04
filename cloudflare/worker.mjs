@@ -199,6 +199,14 @@ function bytesToBase64(bytes) {
   return result;
 }
 
+
+function decodeBase64Text(value) {
+  const binary = atob(String(value || "").replace(/\\s/g, ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return new TextDecoder().decode(bytes);
+}
+
 function safeImageName(encodedName) {
   let original;
   try {
@@ -394,6 +402,111 @@ async function handleApi(request, env, pathname) {
       path,
       commitSha: result.commit?.sha || "",
       fileUrl: result.content?.html_url || ""
+    }, 201);
+  }
+
+
+  if (pathname === "/api/projects" && request.method === "POST") {
+    let payload;
+    try {
+      payload = await request.json();
+    } catch {
+      return jsonResponse(request, env, { error: "作品信息格式不正确。" }, 400);
+    }
+
+    const imagePath = String(payload.path || payload.imagePath || "").trim();
+    const segments = imagePath.split("/");
+    if (segments.length !== 2 || segments[0] !== IMAGE_DIRECTORY) {
+      return jsonResponse(request, env, { error: "只能将 images/ 文件夹中的图片加入作品集。" }, 400);
+    }
+    const fileName = segments[1];
+    if (!fileName || safeImageName(encodeURIComponent(fileName)) !== fileName) {
+      return jsonResponse(request, env, { error: "图片路径或格式不受支持。" }, 400);
+    }
+
+    const title = String(payload.title || "").trim().slice(0, 80);
+    const category = String(payload.category || "摄影记录").trim().slice(0, 40);
+    const desc = String(payload.desc || "").trim().slice(0, 240);
+    if (!title || !category) {
+      return jsonResponse(request, env, { error: "请填写作品标题和分类。" }, 400);
+    }
+
+    try {
+      const imageDirectory = await githubRequest(
+        "/repos/" + OWNER + "/" + REPOSITORY + "/contents/" + IMAGE_DIRECTORY + "?ref=" + BRANCH,
+        session.accessToken
+      );
+      const imageExists = Array.isArray(imageDirectory) && imageDirectory.some((entry) =>
+        entry.type === "file" && entry.path === imagePath
+      );
+      if (!imageExists) return jsonResponse(request, env, { error: "仓库中找不到这张图片，请先上传原图。" }, 404);
+    } catch (error) {
+      return jsonResponse(request, env, { error: error.message || "无法验证仓库图片。" }, error.status || 502);
+    }
+
+    const manifestPath = "data/portfolio.json";
+    let manifestFile;
+    try {
+      manifestFile = await githubRequest(
+        "/repos/" + OWNER + "/" + REPOSITORY + "/contents/" + manifestPath + "?ref=" + BRANCH,
+        session.accessToken
+      );
+    } catch (error) {
+      return jsonResponse(request, env, { error: error.message || "无法读取作品集数据文件。" }, error.status || 502);
+    }
+    if (!manifestFile || manifestFile.type !== "file" || !manifestFile.sha) {
+      return jsonResponse(request, env, { error: "作品集数据文件格式不正确。" }, 500);
+    }
+
+    let manifest;
+    try {
+      manifest = JSON.parse(decodeBase64Text(manifestFile.content || ""));
+    } catch {
+      return jsonResponse(request, env, { error: "作品集数据文件无法解析，未作任何修改。" }, 500);
+    }
+    const items = Array.isArray(manifest.items) ? manifest.items : [];
+    const alreadyAdded = items.find((item) => item && item.src === imagePath);
+    if (alreadyAdded) {
+      return jsonResponse(request, env, { success: true, alreadyAdded: true, item: alreadyAdded }, 200);
+    }
+    if (items.length >= 300) {
+      return jsonResponse(request, env, { error: "作品集条目已达到 300 条上限。" }, 409);
+    }
+
+    const item = {
+      src: imagePath,
+      title,
+      category,
+      desc,
+      addedAt: new Date().toISOString()
+    };
+    items.push(item);
+    const nextManifest = { version: 1, items };
+    const content = bytesToBase64(new TextEncoder().encode(JSON.stringify(nextManifest, null, 2) + "\\n"));
+    try {
+      await githubRequest(
+        "/repos/" + OWNER + "/" + REPOSITORY + "/contents/" + manifestPath,
+        session.accessToken,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: "Add photo to portfolio: " + title,
+            content,
+            sha: manifestFile.sha,
+            branch: BRANCH
+          })
+        }
+      );
+    } catch (error) {
+      return jsonResponse(request, env, { error: error.message || "保存作品集记录失败。" }, error.status || 502);
+    }
+
+    return jsonResponse(request, env, {
+      success: true,
+      alreadyAdded: false,
+      item,
+      manifestPath
     }, 201);
   }
 

@@ -58,6 +58,14 @@ check('Photo manager menu and upload dialog exist',
   has('id="upload-open"') && has('id="upload-overlay"') && has('id="upload-input"'));
 check('Photo uploader styles and scripts are linked',
   has('href="upload.css"') && has('src="upload-config.js"') && has('src="upload-client.js"'));
+check('Portfolio manifest is loaded before the gallery and project views render',
+  has("data/portfolio.json") && has("await loadPortfolioWorks()"));
+check('Upload results provide an add-to-portfolio form',
+  fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8').includes('addPortfolioAction') &&
+  fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8').includes('"/api/projects"'));
+check('Worker persists portfolio entries in the repository manifest',
+  fs.readFileSync(path.join(root, 'cloudflare', 'worker.mjs'), 'utf8').includes('pathname === "/api/projects"') &&
+  fs.existsSync(path.join(root, 'data', 'portfolio.json')));
 
 const uploadClientPath = path.join(root, 'upload-client.js');
 check('Photo uploader client file exists', fs.existsSync(uploadClientPath));

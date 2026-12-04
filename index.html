@@ -93,7 +93,7 @@
    <div class="upload-actions"><button class="upload-primary" id="upload-submit" type="button" disabled>上传到 images/</button></div>
    <div class="upload-results" id="upload-results" aria-live="polite"></div>
   </div>
-  <p class="upload-note">文件会保存到 GitHub 仓库的 images/ 文件夹。上传只负责保存原图，不会自动把照片加入首页 3D 影集或“作品档案”展示列表。</p>
+  <p class="upload-note">图片上传成功后，可点击每张照片旁的“加入作品集”，填写标题、分类和说明。保存后会同时显示在首页 3D 影集与“作品档案”页面。原图不会被压缩或转码。</p>
  </section>
 </div>
 
@@ -120,6 +120,30 @@ const works=[
  {src:'images/work-15.jpg',title:'陆家嘴 · 夜景地图',category:'城市夜景',desc:'陆家嘴灯火映在江面，叠加拍摄位置地图标注，记录这次城市行走。'},
  {src:'images/20261204153236766-c07ao10-IMG_20260529_215206.jpg',title:'摄影记录 · 2026',category:'摄影记录',desc:'记录一次真实的摄影瞬间。'}
 ];
+async function loadPortfolioWorks(){
+ try{
+  const manifestUrl=new URL('data/portfolio.json',document.baseURI);
+  manifestUrl.searchParams.set('v',String(Date.now()));
+  const response=await fetch(manifestUrl,{cache:'no-store'});
+  if(!response.ok)return;
+  const payload=await response.json();
+  const items=Array.isArray(payload.items)?payload.items:[];
+  const known=new Set(works.map(item=>item.src));
+  items.forEach(item=>{
+   const src=String(item&&item.src||'').trim();
+   if(!src.startsWith('images/')||src.split('/').length!==2||src.includes('..')||/[?#]/.test(src)||known.has(src))return;
+   works.push({
+    src,
+    title:String(item.title||'摄影记录').trim().slice(0,80),
+    category:String(item.category||'摄影记录').trim().slice(0,40),
+    desc:String(item.desc||'').trim().slice(0,240)
+   });
+   known.add(src);
+  });
+ }catch(error){console.warn('无法载入用户作品集数据：',error)}
+}
+await loadPortfolioWorks();
+const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let activeView=location.hash.slice(1)||'gallery',aboutLoopActive=false,mouseX=0,mouseY=0;
 const gcEl=$('gallery-counter'); if(gcEl) gcEl.textContent='001 / '+String(works.length).padStart(3,'0');
 const state={gallery:false,about:false,renderer:null,scene:null,camera:null,group:null,meshes:[],raycaster:new THREE.Raycaster(),pointer:new THREE.Vector2(),drag:false,down:null,selected:null,overview:false,bot:null,aboutRenderer:null,aboutScene:null,aboutCamera:null,eyes:[],pupils:[],aboutPointer:{x:0,y:0,active:false},aboutEventController:null,halo:null,lastBlink:0};
@@ -133,13 +157,13 @@ function initGallery(){if(state.gallery)return;state.gallery=true;state.renderer
 function renderGallery(){if(!state.gallery||!state.renderer||activeView!=='gallery')return;state.meshes.forEach(m=>m.quaternion.copy(state.group.quaternion).invert());if(!state.drag&&state.selected===null&&!reduced)state.group.rotation.y+=.00075;state.renderer.render(state.scene,state.camera);requestAnimationFrame(renderGallery)}
 function hit(e){const rect=state.renderer.domElement.getBoundingClientRect();state.pointer.set((e.clientX/rect.width)*2-1,-(e.clientY/rect.height)*2+1);state.raycaster.setFromCamera(state.pointer,state.camera);const h=state.raycaster.intersectObjects(state.meshes,false);return h.length?h[0].object:null}
 function galleryDown(e){if(state.selected!==null&&state.overview)return;state.drag=true;state.down={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,target:hit(e)}}
-function galleryMove(e){if(state.drag&&state.down){const dx=e.clientX-state.down.lastX,dy=e.clientY-state.down.lastY;if(Math.abs(e.clientX-state.down.x)+Math.abs(e.clientY-state.down.y)>6)state.down.moved=true;state.group.rotation.y+=dx*.006;state.group.rotation.x+=dy*.005;state.down.lastX=e.clientX;state.down.lastY=e.clientY;return}const h=hit(e),c=$('cursor-hint');c.classList.toggle('show',!!h);c.style.left=(e.clientX+14)+'px';c.style.top=(e.clientY+14)+'px';if(h){const w=works[h.userData.index];$('gallery-caption').innerHTML='<strong>'+w.title+'</strong><span>'+w.category+'</span>'}}
+function galleryMove(e){if(state.drag&&state.down){const dx=e.clientX-state.down.lastX,dy=e.clientY-state.down.lastY;if(Math.abs(e.clientX-state.down.x)+Math.abs(e.clientY-state.down.y)>6)state.down.moved=true;state.group.rotation.y+=dx*.006;state.group.rotation.x+=dy*.005;state.down.lastX=e.clientX;state.down.lastY=e.clientY;return}const h=hit(e),c=$('cursor-hint');c.classList.toggle('show',!!h);c.style.left=(e.clientX+14)+'px';c.style.top=(e.clientY+14)+'px';if(h){const w=works[h.userData.index];$('gallery-caption').innerHTML='<strong>'+escapeHtml(w.title)+'</strong><span>'+escapeHtml(w.category)+'</span>'}}
 function galleryUp(){if(!state.drag||!state.down)return;const d=state.down;state.drag=false;state.down=null;if(!d.moved&&d.target){const i=d.target.userData.index;if(state.selected===i){if(state.overview){$('overview').classList.remove('open');state.overview=false;clearSelection()}else openOverview(i)}else selectWork(i)}}
 function galleryWheel(e){if(state.selected!==null)return;e.preventDefault();state.group.rotation.y+=e.deltaY*.0015}
 function selectWork(i){state.selected=i;state.overview=false;$('gallery-hint').textContent='再次点击作品，查看详细介绍';state.meshes.forEach((m,j)=>{const chosen=j===i;gsap.to(m.position,{x:chosen?0:m.userData.base.x*1.75,y:chosen?0:m.userData.base.y*1.75,z:chosen?5:m.userData.base.z*1.75,duration:.8,ease:'power4.out'});gsap.to(m.scale,{x:chosen?Math.min(6,innerWidth/170):m.userData.baseScale.x,y:chosen?Math.min(4,innerHeight/150):m.userData.baseScale.y,duration:.8,ease:'power4.out'});m.material.opacity=chosen?1:.18})}
 function openOverview(i){state.overview=true;const w=works[i];$('overview-image').src=w.src;$('overview-title').textContent=w.title;$('overview-meta').textContent=w.category;$('overview-desc').textContent=w.desc;$('overview').classList.add('open')}
 function clearSelection(){state.selected=null;state.overview=false;$('gallery-hint').textContent='拖动旋转 · 点击查看作品';state.meshes.forEach(m=>{gsap.to(m.position,{x:m.userData.base.x,y:m.userData.base.y,z:m.userData.base.z,duration:.7,ease:'power4.out'});gsap.to(m.scale,{x:m.userData.baseScale.x,y:m.userData.baseScale.y,duration:.7,ease:'power4.out'});m.material.opacity=1})}
-function initProjects(){const grid=$('project-grid');if(grid.dataset.ready)return;grid.dataset.ready='1';works.forEach((w,i)=>{const c=document.createElement('article');c.className='project-card';const backPhoto=works[(i+1)%works.length],midPhoto=works[(i+works.length-1)%works.length];c.innerHTML='<div class="project-stack"><img class="project-stack-layer stack-back" src="'+backPhoto.src+'" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="project-stack-layer stack-mid" src="'+midPhoto.src+'" alt="" aria-hidden="true" loading="lazy" decoding="async"><div class="project-media"><img src="'+w.src+'" alt="'+w.title+'" loading="lazy" decoding="async" fetchpriority="low"><span class="project-chip">'+String(i+1).padStart(2,'0')+'　'+w.category+'</span></div></div><div class="project-name">'+w.title+'</div><div class="project-meta">'+w.category+'</div>';c.addEventListener('click',()=>openOverview(i));grid.appendChild(c)})}
+function initProjects(){const grid=$('project-grid');if(grid.dataset.ready)return;grid.dataset.ready='1';works.forEach((w,i)=>{const c=document.createElement('article');c.className='project-card';const backPhoto=works[(i+1)%works.length],midPhoto=works[(i+works.length-1)%works.length];c.innerHTML='<div class="project-stack"><img class="project-stack-layer stack-back" src="'+backPhoto.src+'" alt="" aria-hidden="true" loading="lazy" decoding="async"><img class="project-stack-layer stack-mid" src="'+midPhoto.src+'" alt="" aria-hidden="true" loading="lazy" decoding="async"><div class="project-media"><img src="'+w.src+'" alt="'+escapeHtml(w.title)+'" loading="lazy" decoding="async" fetchpriority="low"><span class="project-chip">'+String(i+1).padStart(2,'0')+'　'+escapeHtml(w.category)+'</span></div></div><div class="project-name">'+escapeHtml(w.title)+'</div><div class="project-meta">'+escapeHtml(w.category)+'</div>';c.addEventListener('click',()=>openOverview(i));grid.appendChild(c)})}
 function setupAboutInteractions(){
  if(state.aboutEventController)return;
  const controller=new AbortController(),opts={signal:controller.signal},about=$('about'),scroller=about.querySelector('.text-track-window');

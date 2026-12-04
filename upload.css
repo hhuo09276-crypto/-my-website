@@ -34,3 +34,16 @@
 @media(prefers-reduced-motion:reduce){.upload-overlay,.upload-primary,.upload-secondary,.upload-drop-zone{transition:none}}
 
 .menu-row#upload-open{width:100%;border:0;background:transparent;text-align:left;color:inherit;padding-left:0;padding-right:0}
+
+.upload-result-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;color:#d7d5d0;font-size:11px;overflow-wrap:anywhere}
+.upload-result-row>span{min-width:0;flex:1 1 180px}
+.upload-add-project{min-height:32px;padding:0 11px;white-space:nowrap}
+.upload-project-form{display:grid;gap:10px;flex:1 1 100%;width:100%;padding:12px;margin-top:5px;border:1px solid #ffffff18;border-radius:6px;background:#ffffff05}
+.upload-project-form[hidden]{display:none}
+.upload-project-field{display:grid;gap:5px;color:#bcbab4;font-size:11px}
+.upload-project-field input,.upload-project-field textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid #ffffff22;border-radius:5px;background:#0e0e10;color:#f0eee9;font:inherit;font-size:12px;outline:none}
+.upload-project-field input:focus,.upload-project-field textarea:focus{border-color:#d7a17b}
+.upload-project-field textarea{resize:vertical;line-height:1.6}
+.upload-project-controls{display:flex;gap:8px;flex-wrap:wrap}
+.upload-project-feedback{min-height:16px;margin:0;color:#d9a984;font-size:11px;line-height:1.6}
+@media(max-width:640px){.upload-result-row{align-items:flex-start}.upload-add-project{flex:1 1 100%}.upload-project-controls>*{flex:1}}
