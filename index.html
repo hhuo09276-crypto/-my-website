@@ -47,6 +47,7 @@
 .view:not(.active) .text-track,.text-track-window.dragging .text-track{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+<link rel="stylesheet" href="upload.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -66,9 +67,38 @@
  </div></div><div class="about-hint">滚轮 / Shift + 滚轮 / 触控板横向滑动　→</div><div class="about-credit">保持好奇 · 持续记录</div>
 </section>
 <nav class="dock" id="dock" aria-label="页面导航"><a class="wordmark" href="#gallery">洋<span>.</span></a><span class="dock-divider"></span><button class="dock-tab active" data-view="gallery"><span class="tab-label">影集</span><span class="tab-number">1</span></button><button class="dock-tab" data-view="projects"><span class="tab-label">作品</span><span class="tab-number">2</span></button><button class="dock-tab" data-view="about"><span class="tab-label">关于</span><span class="tab-number">3</span></button><span class="dock-divider"></span><button class="menu-button" id="menu-button" aria-label="打开菜单"><span class="menu-dot"></span></button></nav>
-<div class="menu-panel" id="menu-panel"><p>欢迎来到我的个人空间。</p><div class="menu-row" data-view="about">关于我 <span>03</span></div><div class="menu-row" data-view="projects">作品档案 <span>02</span></div><div class="menu-row" data-view="gallery">摄影影集 <span>01</span></div></div>
+<div class="menu-panel" id="menu-panel"><p>欢迎来到我的个人空间。</p><button class="menu-row" id="upload-open" type="button">图片管理 <span>ADMIN</span></button><div class="menu-row" data-view="about">关于我 <span>03</span></div><div class="menu-row" data-view="projects">作品档案 <span>02</span></div><div class="menu-row" data-view="gallery">摄影影集 <span>01</span></div></div>
 <div class="overview" id="overview" role="dialog" aria-modal="true" aria-label="摄影作品详情"><div class="overview-inner"><img class="overview-image" id="overview-image" alt="摄影作品预览"><div class="overview-info"><div><span class="overview-title" id="overview-title"></span><span class="overview-meta" id="overview-meta"></span></div><p class="overview-desc" id="overview-desc"></p><button class="close-button" id="overview-close">关闭 ×</button></div></div></div>
 <div class="cursor-hint" id="cursor-hint">查看作品</div>
+<div class="upload-overlay" id="upload-overlay" aria-hidden="true">
+ <section class="upload-dialog" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+  <header class="upload-header">
+   <div><p class="upload-eyebrow">PRIVATE IMAGE LIBRARY</p><h2 class="upload-title" id="upload-title">图片管理</h2><p class="upload-description">通过 GitHub 账号验证后，将原始图片文件保存到网站仓库。</p></div>
+   <button class="upload-close" id="upload-close" type="button" aria-label="关闭图片管理">×</button>
+  </header>
+  <div class="upload-auth-card">
+   <p class="upload-auth-status" id="upload-auth-status">正在检查上传服务……</p>
+   <div class="upload-actions">
+    <button class="upload-primary" id="upload-login" type="button">使用 GitHub 账号登录</button>
+    <button class="upload-secondary" id="upload-logout" type="button" hidden>退出登录</button>
+   </div>
+  </div>
+  <div class="upload-file-area" id="upload-file-area" hidden>
+   <input class="upload-file-input" id="upload-input" type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple>
+   <div class="upload-drop-zone" id="upload-drop-zone" role="button" tabindex="0" aria-controls="upload-input" aria-label="选择或拖入图片文件">
+    <div><p class="upload-drop-title">选择图片，或拖放到这里</p><p class="upload-drop-caption">支持手机相册和电脑多选。单张最大 25 MB。</p></div>
+   </div>
+   <ul class="upload-file-list" id="upload-file-list"></ul>
+   <p class="upload-progress" id="upload-progress" aria-live="polite">原图直传，不进行压缩或转码。</p>
+   <div class="upload-actions"><button class="upload-primary" id="upload-submit" type="button" disabled>上传到 images/</button></div>
+   <div class="upload-results" id="upload-results" aria-live="polite"></div>
+  </div>
+  <p class="upload-note">文件会保存到 GitHub 仓库的 images/ 文件夹。上传只负责保存原图，不会自动把照片加入首页 3D 影集或“作品档案”展示列表。</p>
+ </section>
+</div>
+
+<script src="upload-config.js"></script>
+<script src="upload-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
 <script type="module">
 import * as THREE from 'three';
