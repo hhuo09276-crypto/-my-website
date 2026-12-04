@@ -201,7 +201,7 @@ function bytesToBase64(bytes) {
 
 
 function decodeBase64Text(value) {
-  const binary = atob(String(value || "").replace(/\\s/g, ""));
+  const binary = atob(String(value || "").replace(/\s/g, ""));
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
   return new TextDecoder().decode(bytes);
@@ -482,7 +482,7 @@ async function handleApi(request, env, pathname) {
     };
     items.push(item);
     const nextManifest = { version: 1, items };
-    const content = bytesToBase64(new TextEncoder().encode(JSON.stringify(nextManifest, null, 2) + "\\n"));
+    const content = bytesToBase64(new TextEncoder().encode(JSON.stringify(nextManifest, null, 2) + "\n"));
     try {
       await githubRequest(
         "/repos/" + OWNER + "/" + REPOSITORY + "/contents/" + manifestPath,

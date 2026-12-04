@@ -114,7 +114,7 @@
       return { label, input };
     };
 
-    const defaultTitle = fileName.replace(/\\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 80);
+    const defaultTitle = fileName.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 80);
     const titleField = makeField("作品标题", "input", defaultTitle, 80, "为这张照片填写标题");
     const categoryField = makeField("作品分类", "input", "摄影记录", 40, "例如：城市夜景");
     const descField = makeField("作品说明", "textarea", "", 240, "可填写拍摄地点、时间或创作说明");
