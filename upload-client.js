@@ -6,6 +6,8 @@
   const apiBase = String(config.apiBaseUrl || "").trim().replace(/\/+$/, "");
   const SESSION_KEY = "yang-photo-upload-session";
   const MAX_FILE_BYTES = 25 * 1024 * 1024;
+  const MAX_BATCH_BYTES = 28 * 1024 * 1024;
+  const MAX_BATCH_FILES = 20;
   const allowedExtensions = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif", "bmp", "tif", "tiff"]);
 
   const overlay = $("upload-overlay");
@@ -280,41 +282,113 @@
     renderFiles();
   }
 
+  function buildUploadBatches(files) {
+    const batches = [];
+    let batch = [];
+    let batchBytes = 0;
+    files.forEach((file) => {
+      if (batch.length && (batchBytes + file.size > MAX_BATCH_BYTES || batch.length >= MAX_BATCH_FILES)) {
+        batches.push(batch);
+        batch = [];
+        batchBytes = 0;
+      }
+      batch.push(file);
+      batchBytes += file.size;
+    });
+    if (batch.length) batches.push(batch);
+    return batches;
+  }
+
+  async function waitForPublishedWorks(items) {
+    const expectedPaths = items.map((item) => String(item.src || "")).filter(Boolean);
+    if (!expectedPaths.length) return false;
+    const deadline = Date.now() + 180000;
+    let attempt = 0;
+
+    while (Date.now() < deadline) {
+      attempt += 1;
+      try {
+        const manifestUrl = new URL("data/portfolio.json", document.baseURI);
+        manifestUrl.searchParams.set("verify", String(Date.now()) + "-" + attempt);
+        const response = await fetch(manifestUrl, { cache: "no-store" });
+        if (response.ok) {
+          const manifest = await response.json();
+          const published = new Set((Array.isArray(manifest.items) ? manifest.items : []).map((item) => item && item.src));
+          if (expectedPaths.every((path) => published.has(path))) {
+            const assets = await Promise.all(expectedPaths.map(async (path) => {
+              const assetUrl = new URL(path, document.baseURI);
+              const assetResponse = await fetch(assetUrl, { method: "HEAD", cache: "no-store" });
+              return assetResponse.ok;
+            }));
+            if (assets.every(Boolean)) return true;
+          }
+        }
+      } catch {
+        // GitHub Pages may still be publishing; retry until the verification window ends.
+      }
+      setProgress("图片和作品记录已提交，正在等待网站发布完成……");
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+    return false;
+  }
+
   async function uploadSelectedFiles() {
     if (busy || !sessionId || !selectedFiles.length) return;
     busy = true;
     submitButton.disabled = true;
     fileInput.disabled = true;
+
     let success = 0;
     let failed = 0;
+    let allPublished = true;
+    const validFiles = [];
 
-    for (let index = 0; index < selectedFiles.length; index += 1) {
-      const file = selectedFiles[index];
+    selectedFiles.forEach((file) => {
       if (file.size > MAX_FILE_BYTES) {
         failed += 1;
-        showResult("未上传（超过 25 MB）： " + file.name);
-        continue;
-      }
-      setProgress("正在上传 " + (index + 1) + "/" + selectedFiles.length + "：" + file.name);
-      try {
-        const data = await apiRequest("/api/upload", {
-          method: "POST",
-          headers: {
-            "Content-Type": file.type || "application/octet-stream",
-            "X-Upload-Filename": encodeURIComponent(file.name)
-          },
-          body: file
-        });
-        success += 1;
-        const path = String(data.path || "");
-        const href = path
-          ? "https://github.com/hhuo09276-crypto/-my-website/blob/main/" + path.split("/").map(encodeURIComponent).join("/")
-          : "";
-        const row = showResult("已保存：" + path, href);
-        if (path) addPortfolioAction(row, path, file.name);
-      } catch (error) {
+        showResult("未上传（单张超过 25 MB）：" + file.name);
+      } else if (file.size <= 0) {
         failed += 1;
-        showResult("上传失败：" + file.name + " — " + error.message);
+        showResult("未上传（文件为空）：" + file.name);
+      } else {
+        validFiles.push(file);
+      }
+    });
+
+    const batches = buildUploadBatches(validFiles);
+    for (let index = 0; index < batches.length; index += 1) {
+      const batch = batches[index];
+      const formData = new FormData();
+      batch.forEach((file) => formData.append("files", file, file.name));
+      setProgress("正在上传并发布第 " + (index + 1) + "/" + batches.length + " 批，共 " + batch.length + " 张图片……");
+
+      try {
+        const data = await apiRequest("/api/upload-batch", {
+          method: "POST",
+          body: formData
+        });
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!data.success || items.length !== batch.length) {
+          throw new Error("服务器返回的作品记录数量不完整。");
+        }
+
+        success += items.length;
+        const published = await waitForPublishedWorks(items);
+        if (!published) allPublished = false;
+
+        items.forEach((item) => {
+          const path = String(item.src || "");
+          const href = path
+            ? "https://github.com/hhuo09276-crypto/-my-website/blob/main/" + path.split("/").map(encodeURIComponent).join("/")
+            : "";
+          showResult(
+            (published ? "已上线并加入影集：" : "已提交作品集，网站发布尚未确认：") + String(item.title || path),
+            href
+          );
+        });
+      } catch (error) {
+        failed += batch.length;
+        batch.forEach((file) => showResult("上传或发布失败：" + file.name + " — " + error.message));
       }
     }
 
@@ -323,7 +397,14 @@
     selectedFiles = [];
     fileInput.value = "";
     renderFiles();
-    setProgress("处理完成：成功 " + success + " 张，失败 " + failed + " 张。原图文件不会被压缩或转码。");
+
+    if (success && allPublished && !failed) {
+      setProgress("完成：成功 " + success + " 张，均已确认在网站发布。刷新页面即可在 3D 影集和作品档案中查看。原图未压缩或转码。");
+    } else if (success) {
+      setProgress("处理完成：成功提交 " + success + " 张，失败 " + failed + " 张。部分照片的网站发布尚未确认；请先查看上方结果，勿重复上传已提交的照片。");
+    } else {
+      setProgress("处理完成：成功 0 张，失败 " + failed + " 张。请根据上方错误信息处理后重试。");
+    }
   }
 
   openButton.addEventListener("click", openModal);

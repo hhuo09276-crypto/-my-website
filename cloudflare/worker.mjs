@@ -3,6 +3,8 @@ const REPOSITORY = "-my-website";
 const BRANCH = "main";
 const IMAGE_DIRECTORY = "images";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_BATCH_BYTES = 30 * 1024 * 1024;
+const MAX_BATCH_FILES = 20;
 const SESSION_LIFETIME_SECONDS = 60 * 60;
 const API_VERSION = "2026-03-10";
 const IMAGE_EXTENSIONS = new Set([
@@ -339,6 +341,184 @@ async function handleApi(request, env, pathname) {
       login: session.login,
       expiresAt: session.expiresAt
     });
+  }
+
+  if (pathname === "/api/upload-batch" && request.method === "POST") {
+    const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
+    if (!contentType.startsWith("multipart/form-data")) {
+      return jsonResponse(request, env, { error: "请使用批量图片上传表单。" }, 415);
+    }
+
+    const declaredLength = Number(request.headers.get("Content-Length") || 0);
+    if (declaredLength > MAX_BATCH_BYTES + 1024 * 1024) {
+      return jsonResponse(request, env, { error: "单批图片总大小不能超过 30 MB，请分批上传。" }, 413);
+    }
+
+    let form;
+    try {
+      form = await request.formData();
+    } catch {
+      return jsonResponse(request, env, { error: "无法读取批量上传内容，请重新选择图片。" }, 400);
+    }
+    const files = form.getAll("files").filter((file) =>
+      file && typeof file.arrayBuffer === "function" && typeof file.name === "string"
+    );
+    if (!files.length) return jsonResponse(request, env, { error: "没有收到有效图片。" }, 400);
+    if (files.length > MAX_BATCH_FILES) {
+      return jsonResponse(request, env, { error: "单批最多上传 20 张图片，请分批上传。" }, 413);
+    }
+
+    let totalBytes = 0;
+    for (const file of files) {
+      if (!file.name) return jsonResponse(request, env, { error: "图片文件名不能为空。" }, 400);
+      if (file.size <= 0) return jsonResponse(request, env, { error: "不能上传空文件：" + file.name }, 400);
+      if (file.size > MAX_FILE_BYTES) {
+        return jsonResponse(request, env, { error: "单张图片不能超过 25 MB：" + file.name }, 413);
+      }
+      totalBytes += file.size;
+      if (totalBytes > MAX_BATCH_BYTES) {
+        return jsonResponse(request, env, { error: "单批图片总大小不能超过 30 MB，请分批上传。" }, 413);
+      }
+      if (!safeImageName(encodeURIComponent(file.name))) {
+        return jsonResponse(request, env, { error: "图片格式不受支持：" + file.name }, 400);
+      }
+    }
+
+    const apiRoot = "/repos/" + OWNER + "/" + REPOSITORY;
+    const manifestPath = "data/portfolio.json";
+    try {
+      // Read one stable branch head. Images and the manifest are committed together below.
+      const branchRef = await githubRequest(apiRoot + "/git/ref/heads/" + BRANCH, session.accessToken);
+      const parentSha = branchRef.object?.sha;
+      if (!parentSha) throw new Error("无法读取仓库当前版本。");
+
+      const parentCommit = await githubRequest(apiRoot + "/git/commits/" + parentSha, session.accessToken);
+      const baseTreeSha = parentCommit.tree?.sha;
+      if (!baseTreeSha) throw new Error("无法读取仓库文件树。");
+
+      const manifestFile = await githubRequest(
+        apiRoot + "/contents/" + manifestPath + "?ref=" + parentSha,
+        session.accessToken
+      );
+      if (!manifestFile || manifestFile.type !== "file" || !manifestFile.content) {
+        throw new Error("作品集数据文件不存在或格式不正确，未上传任何图片。");
+      }
+
+      let manifest;
+      try {
+        manifest = JSON.parse(decodeBase64Text(manifestFile.content));
+      } catch {
+        throw new Error("作品集数据文件无法解析，未上传任何图片。");
+      }
+      const existingItems = Array.isArray(manifest.items) ? manifest.items : [];
+      if (existingItems.length + files.length > 300) {
+        return jsonResponse(request, env, { error: "作品集条目最多 300 条，请先整理现有作品。" }, 409);
+      }
+
+      const treeEntries = [];
+      const newItems = [];
+      for (const file of files) {
+        const fileName = safeImageName(encodeURIComponent(file.name));
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!bytes.length || bytes.length !== file.size) {
+          throw new Error("图片读取不完整：" + file.name);
+        }
+
+        const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, "");
+        const suffix = randomBase64Url(5).toLowerCase();
+        const imagePath = IMAGE_DIRECTORY + "/" + timestamp + "-" + suffix + "-" + fileName;
+
+        const imageBlob = await githubRequest(apiRoot + "/git/blobs", session.accessToken, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: bytesToBase64(bytes), encoding: "base64" })
+        });
+        if (!imageBlob.sha) throw new Error("GitHub 未返回图片存储标识：" + file.name);
+        treeEntries.push({
+          path: imagePath,
+          mode: "100644",
+          type: "blob",
+          sha: imageBlob.sha
+        });
+
+        const extensionIndex = fileName.lastIndexOf(".");
+        const title = fileName.slice(0, extensionIndex).replace(/[_-]+/g, " ").trim().slice(0, 80) || "摄影记录";
+        newItems.push({
+          src: imagePath,
+          title,
+          category: "摄影记录",
+          desc: "",
+          addedAt: new Date().toISOString()
+        });
+      }
+
+      const nextManifest = {
+        ...manifest,
+        version: 1,
+        items: existingItems.concat(newItems)
+      };
+      const manifestBlob = await githubRequest(apiRoot + "/git/blobs", session.accessToken, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: JSON.stringify(nextManifest, null, 2) + "\n",
+          encoding: "utf-8"
+        })
+      });
+      if (!manifestBlob.sha) throw new Error("GitHub 未返回作品集清单存储标识。");
+      treeEntries.push({
+        path: manifestPath,
+        mode: "100644",
+        type: "blob",
+        sha: manifestBlob.sha
+      });
+
+      const nextTree = await githubRequest(apiRoot + "/git/trees", session.accessToken, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries })
+      });
+      if (!nextTree.sha) throw new Error("GitHub 未能建立图片和作品清单文件树。");
+
+      const commit = await githubRequest(apiRoot + "/git/commits", session.accessToken, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Upload and publish " + newItems.length + " photo(s) to portfolio",
+          tree: nextTree.sha,
+          parents: [parentSha]
+        })
+      });
+      if (!commit.sha) throw new Error("GitHub 未能创建上传提交。");
+
+      // A single ref update publishes all image files and portfolio entries atomically.
+      await githubRequest(apiRoot + "/git/refs/heads/" + BRANCH, session.accessToken, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sha: commit.sha, force: false })
+      });
+
+      return jsonResponse(request, env, {
+        success: true,
+        count: newItems.length,
+        items: newItems,
+        manifestPath,
+        commitSha: commit.sha
+      }, 201);
+    } catch (error) {
+      if (error.status === 401) {
+        return jsonResponse(request, env, { error: "GitHub 登录令牌已失效，请重新登录。" }, 401);
+      }
+      if (error.status === 422 || error.status === 409) {
+        return jsonResponse(request, env, {
+          error: "上传期间仓库出现了新的提交，本批没有发布成功。请重新上传本批照片。"
+        }, 409);
+      }
+      const status = error.status === 403 ? 403 : 502;
+      return jsonResponse(request, env, {
+        error: error.message || "批量上传或作品集发布失败；本批没有完成提交。"
+      }, status);
+    }
   }
 
   if (pathname === "/api/upload" && request.method === "POST") {

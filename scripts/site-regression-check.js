@@ -60,9 +60,23 @@ check('Photo uploader styles and scripts are linked',
   has('href="upload.css"') && has('src="upload-config.js"') && has('src="upload-client.js"'));
 check('Portfolio manifest is loaded before the gallery and project views render',
   has("data/portfolio.json") && has("await loadPortfolioWorks()"));
-check('Upload results provide an add-to-portfolio form',
-  fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8').includes('addPortfolioAction') &&
-  fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8').includes('"/api/projects"'));
+const uploadClient = fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8');
+const uploadWorker = fs.readFileSync(path.join(root, 'cloudflare', 'worker.mjs'), 'utf8');
+check('Batch uploads publish image blobs and portfolio manifest in one Git commit',
+  uploadClient.includes('"/api/upload-batch"') &&
+  uploadWorker.includes('pathname === "/api/upload-batch"') &&
+  uploadWorker.includes('apiRoot + "/git/blobs"') &&
+  uploadWorker.includes('apiRoot + "/git/trees"') &&
+  uploadWorker.includes('apiRoot + "/git/commits"'));
+check('Uploader waits for the deployed manifest and image assets before confirming publication',
+  uploadClient.includes('async function waitForPublishedWorks') &&
+  uploadClient.includes('data/portfolio.json') &&
+  uploadClient.includes('method: "HEAD"'));
+check('Batch uploader respects file, size, and count limits',
+  uploadClient.includes('MAX_BATCH_BYTES') &&
+  uploadClient.includes('MAX_BATCH_FILES') &&
+  uploadWorker.includes('MAX_BATCH_BYTES') &&
+  uploadWorker.includes('MAX_BATCH_FILES'));
 check('Worker persists portfolio entries in the repository manifest',
   fs.readFileSync(path.join(root, 'cloudflare', 'worker.mjs'), 'utf8').includes('pathname === "/api/projects"') &&
   fs.existsSync(path.join(root, 'data', 'portfolio.json')));
