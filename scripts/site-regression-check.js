@@ -53,6 +53,35 @@ if (!moduleMatch) {
   check('Inline JavaScript syntax', result.status === 0, result.stderr.trim());
 }
 
+
+check('Photo manager menu and upload dialog exist',
+  has('id="upload-open"') && has('id="upload-overlay"') && has('id="upload-input"'));
+check('Photo uploader styles and scripts are linked',
+  has('href="upload.css"') && has('src="upload-config.js"') && has('src="upload-client.js"'));
+
+const uploadClientPath = path.join(root, 'upload-client.js');
+check('Photo uploader client file exists', fs.existsSync(uploadClientPath));
+if (fs.existsSync(uploadClientPath)) {
+  const result = spawnSync(process.execPath, ['--check', uploadClientPath], { encoding: 'utf8' });
+  check('Photo uploader client JavaScript syntax', result.status === 0, result.stderr.trim());
+}
+
+const workerPath = path.join(root, 'cloudflare', 'worker.mjs');
+check('Cloudflare upload Worker exists', fs.existsSync(workerPath));
+if (fs.existsSync(workerPath)) {
+  const worker = fs.readFileSync(workerPath, 'utf8');
+  const result = spawnSync(process.execPath, ['--check', workerPath], { encoding: 'utf8' });
+  check('Cloudflare Worker JavaScript syntax', result.status === 0, result.stderr.trim());
+  check('Worker is restricted to the intended repository and images directory',
+    worker.includes('const OWNER = "hhuo09276-crypto"') &&
+    worker.includes('const REPOSITORY = "-my-website"') &&
+    worker.includes('const IMAGE_DIRECTORY = "images"'));
+  check('Worker checks the authorized GitHub account and site origin',
+    worker.includes('env.ALLOWED_GITHUB_LOGIN') && worker.includes('origin !== env.SITE_ORIGIN'));
+  check('GitHub authorization uses state and PKCE',
+    worker.includes('photo_oauth_state') && worker.includes('code_challenge_method'));
+}
+
 for (const item of checks) {
   console.log(`${item.ok ? 'PASS' : 'FAIL'}  ${item.name}${item.detail ? ' — ' + item.detail : ''}`);
 }
