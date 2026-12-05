@@ -391,7 +391,7 @@ function initAbout(){if(state.about){setupAboutInteractions();startAboutLoop();r
  startAboutLoop();
  r.domElement.addEventListener('click',()=>{if(reduced)return;if(state.robotGlow){gsap.killTweensOf(state.robotGlow);state.robotGlow.intensity=0;gsap.to(state.robotGlow,{intensity:3.2,duration:.16,yoyo:true,repeat:1,ease:'sine.inOut'});}gsap.fromTo(bot.scale,{x:bot.scale.x*1.04,y:bot.scale.y*.94,z:bot.scale.z*1.04},{x:innerWidth<=640?1.02:1.18,y:innerWidth<=640?1.02:1.18,z:innerWidth<=640?1.02:1.18,duration:.9,ease:'elastic.out(1,.5)'});const flash=document.createElement('div');flash.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 52%,#545fd866,transparent 45%);opacity:0;';$('about').appendChild(flash);gsap.to(flash,{opacity:1,duration:.2,yoyo:true,repeat:1,onComplete:()=>flash.remove()})})
 }
-function switchView(name,hash=true){const next=$(name);if(!next)return;const current=document.querySelector('.view.active');if(current===next)return;if(current&&current.id==='about'&&name!=='about')cleanupAboutInteractions();if(hash)history.replaceState(null,'','#'+name);activeView=name;if(current)current.classList.remove('active');if(name==='gallery'){if(!state.gallery)initGallery();else renderGallery()}if(name==='projects')initProjects();if(name==='about')initAbout();next.classList.add('active');document.querySelectorAll('.dock-tab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));$('menu-panel').classList.remove('open');$('menu-button').classList.remove('open')}
+function switchView(name,hash=true){const next=$(name);if(!next)return;const current=document.querySelector('.view.active');if(current===next)return;if(current&&current.id==='about'&&name!=='about')cleanupAboutInteractions();if(hash)history.replaceState(null,'','#'+name);activeView=name;if(current)current.classList.remove('active');if(name==='gallery'){if(!state.gallery)initGallery();else renderGallery()}if(name==='about')initAbout();next.classList.add('active');if(name==='projects')requestAnimationFrame(()=>{if(next.classList.contains('active'))initProjects()});document.querySelectorAll('.dock-tab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));$('menu-panel').classList.remove('open');$('menu-button').classList.remove('open')}
 document.querySelectorAll('[data-view]').forEach(el=>el.addEventListener('click',()=>switchView(el.dataset.view)));document.querySelector('.wordmark').addEventListener('click',e=>{e.preventDefault();switchView('gallery')});$('menu-button').addEventListener('click',()=>{$('menu-panel').classList.toggle('open');$('menu-button').classList.toggle('open')});$('overview-close').addEventListener('click',()=>{$('overview').classList.remove('open');if(state.selected!==null)clearSelection()});$('overview').addEventListener('click',e=>{if(e.target===$('overview')){$('overview').classList.remove('open');if(state.selected!==null)clearSelection()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('overview').classList.remove('open');$('menu-panel').classList.remove('open');$('menu-button').classList.remove('open');if(state.selected!==null)clearSelection()}});window.addEventListener('hashchange',()=>switchView(location.hash.slice(1)||'gallery',false));window.addEventListener('resize',()=>{[[state.renderer,state.camera],[state.aboutRenderer,state.aboutCamera]].forEach(([r,c])=>{if(r&&c){c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}})});
 if(location.hash==='#projects')switchView('projects',false);else if(location.hash==='#about')switchView('about',false);else{activeView='gallery';initGallery();}$('dock').classList.add('ready');
 
@@ -443,7 +443,8 @@ const initProjectsOriginal=initProjects;
 initProjects=function(){
  initProjectsOriginal();
  const grid=$('project-grid');if(!grid)return;
- grid.querySelectorAll('.project-card').forEach(card=>{
+ const isMobile=matchMedia('(max-width:640px)').matches;
+ grid.querySelectorAll('.project-card').forEach((card,index)=>{
   const img=card.querySelector('.project-media img');if(!img||img.dataset.imageOptimized==='true')return;
   const original=img.getAttribute('src');const stack=card.querySelector('.project-stack');
   const media=card.querySelector('.project-media');
@@ -451,7 +452,7 @@ initProjects=function(){
    const frame=document.createElement('picture');frame.className='project-image-frame';
    media.insertBefore(frame,img);frame.appendChild(img);
   }
-  applyResponsiveImage(img,original,{loading:'lazy',fetchPriority:'low',reserveFrame:true});
+  applyResponsiveImage(img,original,{loading:isMobile&&index<2?'eager':'lazy',fetchPriority:isMobile&&index===0?'high':'low',reserveFrame:true});
   if(stack)stack.style.setProperty('--stack-photo','url("'+img.src+'")');
   img.dataset.imageOptimized='true';
  });
@@ -462,6 +463,9 @@ openOverview=function(index){
  openOverviewOriginal(index);const item=works[index];const img=$('overview-image');
  if(item&&img)applyResponsiveImage(img,item.src,{widths:[640,960,1200,1600],sizes:'(max-width: 640px) 92vw, 920px',fallbackWidth:1600,loading:'eager',fetchPriority:'high'});
 };
+/* If the page is opened directly with #projects, hydrate the already-visible cards after
+   the responsive image layer is installed; this avoids hidden-page lazy-load timing issues. */
+if(activeView==='projects')requestAnimationFrame(()=>initProjects());
 /* Deliver the gallery backdrop at a bounded desktop resolution as well. */
 const galleryElement=$('gallery');
 if(galleryElement)galleryElement.style.backgroundImage='url("'+getOptimizedImageUrl('images/img_1796384795240833.png',1920)+'")';

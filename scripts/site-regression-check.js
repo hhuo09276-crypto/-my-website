@@ -102,6 +102,15 @@ check('Batch uploader respects file, size, and count limits',
 check('Opening video upload UI is available inside the authenticated media manager',
   has('id="intro-video-input"') && has('id="intro-video-submit"') &&
   uploadClient.includes('uploadIntroVideo'));
+
+check('Project page becomes visible before lazy image cards are initialized',
+  has("next.classList.add('active');if(name==='projects')requestAnimationFrame(()=>{if(next.classList.contains('active'))initProjects()})"));
+check('Mobile project page eagerly loads the first two images and lazily loads the rest',
+  has("loading:isMobile&&index<2?'eager':'lazy'") &&
+  has("fetchPriority:isMobile&&index===0?'high':'low'"));
+check('Direct #projects navigation rehydrates responsive image loading after the optimizer is installed',
+  has("if(activeView==='projects')requestAnimationFrame(()=>initProjects())"));
+
 check('Project cards build manifest content with safe DOM properties, not HTML interpolation',
   has('image.src=imageUrl') && has('stack.style.setProperty') && !has('c.innerHTML'));
 check('Worker only accepts a bounded original MP4 and stores it at the fixed assets path',
