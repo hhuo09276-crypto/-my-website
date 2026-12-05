@@ -81,20 +81,14 @@
   video.volume=.85;
   video.muted=true;
 
-  // Mobile devices use the lightweight image entrance and do not fetch the intro MP4.
-  const mobileLightMode=window.matchMedia("(pointer:coarse)").matches||window.innerWidth<=640;
-  if(reduced.matches||mobileLightMode){
-    video.pause();
-    video.removeAttribute("src");
-    video.preload="none";
-    video.load();
-    showImage(reduced.matches
-      ?"减少动态效果已启用，点击图片上的 ENTER 进入影集"
-      :"移动端轻量开场已启用，点击图片上的 ENTER 进入影集");
+  // Keep the original muted inline intro on mobile and desktop.
+  // Respect the system reduced-motion preference by showing the existing ENTER artwork.
+  if(reduced.matches){
+    showImage("减少动态效果已启用，点击图片上的 ENTER 进入影集");
     return;
   }
 
-  // Desktop playback is requested explicitly; metadata is preferred over eager full-file preload.
+  // Metadata preload avoids an eager full-file download; play() fetches the video as needed.
   video.preload="metadata";
   video.load();
   scheduleEndFallback(12000);
