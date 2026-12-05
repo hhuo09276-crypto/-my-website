@@ -396,8 +396,8 @@ const IMAGE_OPTIMIZER_BASE='https://yang-photo-upload.hhuo09276.workers.dev';
 const IMAGE_SOURCE_BASE='https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/';
 function getOriginalImageUrl(source){
  const value=String(source||'').trim();let path=value;
- if(/^https?:\\/\\//i.test(value)){const marker='/images/';const index=value.indexOf(marker);if(index<0)return value;path=value.slice(index+1);}
- path=path.replace(/^\\/+/, '');
+ if(value.startsWith('http://')||value.startsWith('https://')){const marker='/images/';const index=value.indexOf(marker);if(index<0)return value;path=value.slice(index+1);}
+ while(path.startsWith('/'))path=path.slice(1);
  if(!path.startsWith('images/')||path.split('/').some(part=>!part||part==='.'||part==='..'))return value;
  return IMAGE_SOURCE_BASE+path.split('/').map(encodeURIComponent).join('/');
 }
