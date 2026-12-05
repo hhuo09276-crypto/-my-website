@@ -12,9 +12,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://yang-photo-upload.hhuo09276.workers.dev" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap"></noscript>
-<link rel="preload" as="image" href="images/oriental-pearl-close.webp" fetchpriority="high">
+<link rel="preload" as="image" href="https://yang-photo-upload.hhuo09276.workers.dev/cdn-cgi/image/format=auto,width=1200,quality=84,fit=scale-down/https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/images/oriental-pearl-close.webp" fetchpriority="high">
 <link rel="preload" as="fetch" href="data/portfolio.json" crossorigin="anonymous">
 <style>
 
@@ -50,6 +51,10 @@
 @media(hover:none){.project-card:hover .project-media img{transform:none;filter:none}.cursor-hint{display:none}}
 .view:not(.active) .text-track{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Incremental responsive image delivery: stable frames without cropping photo content. */
+.project-media picture{display:block;width:100%;aspect-ratio:4/3;background:#171717}
+.project-media picture img{display:block;width:100%;height:100%;object-fit:contain}
 </style>
 <link rel="stylesheet" href="upload.css">
 <link rel="stylesheet" href="intro.css?v=20261205-2">
@@ -385,6 +390,58 @@ function initAbout(){if(state.about){setupAboutInteractions();startAboutLoop();r
 function switchView(name,hash=true){const next=$(name);if(!next)return;const current=document.querySelector('.view.active');if(current===next)return;if(current&&current.id==='about'&&name!=='about')cleanupAboutInteractions();if(hash)history.replaceState(null,'','#'+name);activeView=name;if(current)current.classList.remove('active');if(name==='gallery'){if(!state.gallery)initGallery();else renderGallery()}if(name==='projects')initProjects();if(name==='about')initAbout();next.classList.add('active');document.querySelectorAll('.dock-tab').forEach(t=>t.classList.toggle('active',t.dataset.view===name));$('menu-panel').classList.remove('open');$('menu-button').classList.remove('open')}
 document.querySelectorAll('[data-view]').forEach(el=>el.addEventListener('click',()=>switchView(el.dataset.view)));document.querySelector('.wordmark').addEventListener('click',e=>{e.preventDefault();switchView('gallery')});$('menu-button').addEventListener('click',()=>{$('menu-panel').classList.toggle('open');$('menu-button').classList.toggle('open')});$('overview-close').addEventListener('click',()=>{$('overview').classList.remove('open');if(state.selected!==null)clearSelection()});$('overview').addEventListener('click',e=>{if(e.target===$('overview')){$('overview').classList.remove('open');if(state.selected!==null)clearSelection()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('overview').classList.remove('open');$('menu-panel').classList.remove('open');$('menu-button').classList.remove('open');if(state.selected!==null)clearSelection()}});window.addEventListener('hashchange',()=>switchView(location.hash.slice(1)||'gallery',false));window.addEventListener('resize',()=>{[[state.renderer,state.camera],[state.aboutRenderer,state.aboutCamera]].forEach(([r,c])=>{if(r&&c){c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}})});
 if(location.hash==='#projects')switchView('projects',false);else if(location.hash==='#about')switchView('about',false);else{activeView='gallery';initGallery();}$('dock').classList.add('ready');
+
+/* === Incremental image performance layer (original image paths and portfolio data stay unchanged) === */
+const IMAGE_OPTIMIZER_BASE='https://yang-photo-upload.hhuo09276.workers.dev';
+const IMAGE_SOURCE_BASE='https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/';
+function getOriginalImageUrl(source){
+ const value=String(source||'').trim();let path=value;
+ if(/^https?:\\/\\//i.test(value)){const marker='/images/';const index=value.indexOf(marker);if(index<0)return value;path=value.slice(index+1);}
+ path=path.replace(/^\\/+/, '');
+ if(!path.startsWith('images/')||path.split('/').some(part=>!part||part==='.'||part==='..'))return value;
+ return IMAGE_SOURCE_BASE+path.split('/').map(encodeURIComponent).join('/');
+}
+function getOptimizedImageUrl(source,width=1200){
+ const original=getOriginalImageUrl(source);if(original===source)return source;
+ const allowedWidths=[320,480,640,768,960,1200,1600,1920];
+ const safeWidth=allowedWidths.includes(Number(width))?Number(width):1200;
+ return IMAGE_OPTIMIZER_BASE+'/cdn-cgi/image/format=auto,width='+safeWidth+',quality=84,fit=scale-down/'+original;
+}
+function applyResponsiveImage(img,source,options={}){
+ if(!img||!source)return;
+ const widths=options.widths||[480,768,1200,1600];
+ img.srcset=widths.map(width=>getOptimizedImageUrl(source,width)+' '+width+'w').join(', ');
+ img.sizes=options.sizes||'(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 32vw';
+ img.src=getOptimizedImageUrl(source,options.fallbackWidth||1200);
+ img.width=1600;img.height=1200;img.loading=options.loading||'lazy';img.decoding='async';img.fetchPriority=options.fetchPriority||'low';
+ if(options.reserveFrame){img.style.aspectRatio='4 / 3';img.style.objectFit='contain';}
+}
+/* Keep the existing 3D texture queue and concurrency controls; only cap source dimensions. */
+const queueTextureOriginal=queueTexture;
+queueTexture=function(source,success,failure){return queueTextureOriginal(getOptimizedImageUrl(source,1200),success,failure);};
+/* Add responsive variants after the original project cards and click handlers are created. */
+const initProjectsOriginal=initProjects;
+initProjects=function(){
+ initProjectsOriginal();
+ const grid=$('project-grid');if(!grid)return;
+ grid.querySelectorAll('.project-card').forEach(card=>{
+  const img=card.querySelector('.project-media img');if(!img||img.dataset.imageOptimized==='true')return;
+  const original=img.getAttribute('src');const stack=card.querySelector('.project-stack');
+  if(stack)stack.style.setProperty('--stack-photo','url("'+getOptimizedImageUrl(original,640)+'")');
+  applyResponsiveImage(img,original,{loading:'lazy',fetchPriority:'low',reserveFrame:true});
+  img.dataset.imageOptimized='true';
+ });
+};
+/* The existing detail viewer keeps its behavior and receives a larger responsive variant. */
+const openOverviewOriginal=openOverview;
+openOverview=function(index){
+ openOverviewOriginal(index);const item=works[index];const img=$('overview-image');
+ if(item&&img)applyResponsiveImage(img,item.src,{widths:[640,960,1200,1600],sizes:'(max-width: 640px) 92vw, 920px',fallbackWidth:1600,loading:'eager',fetchPriority:'high'});
+};
+/* Deliver the gallery backdrop at a bounded desktop resolution as well. */
+const galleryElement=$('gallery');
+if(galleryElement)galleryElement.style.backgroundImage='url("'+getOptimizedImageUrl('images/gallery-background.webp',1920)+'")';
+
 </script>
 </body>
 </html>
