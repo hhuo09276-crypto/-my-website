@@ -130,8 +130,10 @@ check('Gallery background uses the small WebP asset instead of the 25 MB PNG',
   has('#gallery{background-image:url("images/gallery-background.webp");') &&
   fs.existsSync(path.join(root, 'images', 'gallery-background.webp')));
 check('Project photo stacks reuse the card image instead of requesting two extra photos',
-  has('--stack-photo:url') && has('class="project-stack-layer stack-back"') &&
-  has('class="project-stack-layer stack-mid"'));
+  has("stack.style.cssText='--stack-photo:url") &&
+  has("['back','mid'].forEach(layerName=>") &&
+  has("layer.className='project-stack-layer stack-'+layerName") &&
+  has("stack.style.setProperty('--stack-photo','url(\"'+img.src+'\")')"));
 check('Project cards do not apply blur filters over the photograph',
   has('backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent'));
 check('Mobile and desktop both retain muted inline video intro playback',
