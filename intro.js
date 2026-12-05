@@ -74,15 +74,26 @@
   }
 
   video.volume = 0.85;
-  video.muted = true;
+  video.muted = false;
+  updateSoundLabel();
+
+  // 优先尝试默认有声播放；若浏览器拦截带声音的自动播放，
+  // 自动回退到静音播放，用户首次点击声音按钮即可开启声音。
   const playback = video.play();
   if (playback && typeof playback.catch === "function") {
-    playback.catch(() => {
-      status.textContent = "点击播放开场，或直接进入影集";
-      splash.classList.add("is-ready");
-      enterButton.textContent = "进入影集";
-      skipButton.hidden = true;
-      finished = true;
+    playback.catch(async () => {
+      if (finished || leaving) return;
+      video.muted = true;
+      updateSoundLabel();
+      try {
+        await video.play();
+      } catch (_) {
+        status.textContent = "点击播放开场，或直接进入影集";
+        splash.classList.add("is-ready");
+        enterButton.textContent = "进入影集";
+        skipButton.hidden = true;
+        finished = true;
+      }
     });
   }
 })();
