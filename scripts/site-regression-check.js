@@ -22,10 +22,11 @@ check('About text-track animation exists', has('@keyframes trackmove') && has('a
 check('Mobile text-track animation override exists', has('.text-track{gap:56px;animation-duration:42s}'));
 check('Track contains duplicated sequence for seamless loop',
   (html.match(/class="track-item/g) || []).length >= 16);
-check('About horizontal scrolling container exists',
-  has('class="text-track-window"') && has('overflow-x:auto') && has("scroller.addEventListener('wheel'"));
-check('Shift-wheel and trackpad delta handling exists',
-  has('e.shiftKey?(e.deltaX||e.deltaY)') && has('scroller.scrollLeft='));
+check('About text uses a CSS-only automatic horizontal marquee',
+  has('.text-track-window{') && has('overflow:hidden;pointer-events:none') &&
+  has('animation:trackmove 52s linear infinite') && has('@keyframes trackmove'));
+check('About marquee avoids competing JavaScript scroll handlers',
+  !has("scroller.addEventListener('wheel'") && !has('scroller.scrollLeft='));
 check('About robot gaze tracking remains present',
   has('function updateAboutPupils()') && has('window.addEventListener(\'pointermove\',updateGaze,opts)'));
 check('Robot click glow remains present',
