@@ -259,7 +259,7 @@ function initProjects(){
   const imageUrl=new URL(w.src,document.baseURI).href;
   const stack=document.createElement('div');
   stack.className='project-stack';
-  stack.style.setProperty('--stack-photo','url("'+imageUrl+'")');
+  stack.style.cssText='--stack-photo:url("'+imageUrl+'")';
   ['back','mid'].forEach(layerName=>{
    const layer=document.createElement('div');
    layer.className='project-stack-layer stack-'+layerName;
@@ -432,8 +432,8 @@ initProjects=function(){
    const frame=document.createElement('picture');frame.className='project-image-frame';
    media.insertBefore(frame,img);frame.appendChild(img);
   }
-  if(stack)stack.style.setProperty('--stack-photo','url("'+getOptimizedImageUrl(original,640)+'")');
   applyResponsiveImage(img,original,{loading:'lazy',fetchPriority:'low',reserveFrame:true});
+  if(stack)stack.style.setProperty('--stack-photo','url("'+img.src+'")');
   img.dataset.imageOptimized='true';
  });
 };
