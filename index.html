@@ -161,6 +161,10 @@ const works=[
  {src:'images/20261204153236766-c07ao10-IMG_20260529_215206.jpg',title:'摄影记录 · 2026',category:'摄影记录',desc:'记录一次真实的摄影瞬间。'}
 ];
 async function loadPortfolioWorks(){
+  // The splash ENTER artwork is reserved for the intro screen and must never enter the 3D gallery.
+  const splashArtwork='images/20261205133547319-lztucoy-20261205-211826.png';
+  for(let i=works.length-1;i>=0;i--){if(works[i]?.src===splashArtwork)works.splice(i,1)}
+
  try{
   const manifestUrl=new URL('data/portfolio.json',document.baseURI);
   const response=await fetch(manifestUrl,{cache:'no-cache'});
@@ -170,7 +174,7 @@ async function loadPortfolioWorks(){
   const known=new Set(works.map(item=>item.src));
   items.forEach(item=>{
    const src=String(item&&item.src||'').trim();
-   if(!src.startsWith('images/')||src.split('/').length!==2||src.includes('..')||/[?#]/.test(src)||known.has(src))return;
+   if(!src.startsWith('images/')||src.split('/').length!==2||src.includes('..')||/[?#]/.test(src)||src===splashArtwork||known.has(src))return;
    works.push({
     src,
     title:String(item.title||'摄影记录').trim().slice(0,80),
