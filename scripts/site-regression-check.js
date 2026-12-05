@@ -25,6 +25,11 @@ check('Track contains duplicated sequence for seamless loop',
 check('About text uses a CSS-only automatic horizontal marquee',
   has('.text-track-window{') && has('overflow:hidden;pointer-events:none') &&
   has('animation:trackmove 52s linear infinite') && has('@keyframes trackmove'));
+check('Mobile About text track supports native horizontal touch swiping without JS scroll handlers',
+  has('overflow-x:auto;overflow-y:hidden') &&
+  has('touch-action:pan-x pan-y') &&
+  has('.text-track-window:active .text-track{animation-play-state:paused}') &&
+  !has("scroller.addEventListener('wheel'") && !has('scroller.scrollLeft='));
 check('About marquee avoids competing JavaScript scroll handlers',
   !has("scroller.addEventListener('wheel'") && !has('scroller.scrollLeft='));
 check('About robot gaze tracking remains present',
@@ -64,8 +69,8 @@ check('Portfolio manifest is preloaded and uses a revalidating cache request',
   has("fetch(manifestUrl,{cache:'no-cache'})"));
 check('External rendering CDNs are preconnected',
   has('href="https://cdn.jsdelivr.net"') && has('href="https://cdnjs.cloudflare.com"'));
-check('WebGL render resolution is capped with a lower mobile pixel ratio',
-  has("coarse?1:1.35") && has("antialias:!coarse"));
+check('Mobile WebGL keeps a sharper high-DPI render resolution',
+  has("coarse?1.5:1.35") && has("antialias:!coarse"));
 check('Gallery textures load on demand near the visible hemisphere with bounded concurrency',
   has('maxTextureLoads=matchMedia') && has('textureScanPosition.z>-1.5') && has('loadVisibleGalleryTextures(now)'));
 check('Gallery and About animation frame rates are capped for mobile performance',
@@ -129,10 +134,11 @@ check('Project photo stacks reuse the card image instead of requesting two extra
   has('class="project-stack-layer stack-mid"'));
 check('Project cards do not apply blur filters over the photograph',
   has('backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent'));
-check('Mobile intro skips the MP4 request while desktop uses metadata preload',
-  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('mobileLightMode') &&
-  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.removeAttribute("src")') &&
-  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.preload="metadata"'));
+check('Mobile and desktop both retain muted inline video intro playback',
+  !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('mobileLightMode') &&
+  !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.removeAttribute("src")') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.preload="metadata"') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('const playback=video.play()'));
 
 check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.existsSync(introPath) &&
