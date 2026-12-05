@@ -51,9 +51,25 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 <link rel="stylesheet" href="upload.css">
+<link rel="stylesheet" href="intro.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="splash-intro" role="dialog" aria-modal="true" aria-label="网站开场动画">
+ <video id="splash-intro-video" src="assets/splash-intro-v05.mp4" autoplay muted playsinline preload="auto"></video>
+ <div class="splash-intro-top">
+  <div class="splash-intro-brand">YANG. <span>PHOTOGRAPHY · VISUAL ARCHIVE</span></div>
+  <div class="splash-intro-actions">
+   <button class="splash-intro-control" id="splash-intro-sound" type="button" aria-label="开启开场视频声音" aria-pressed="false">开启声音</button>
+   <button class="splash-intro-control" id="splash-intro-skip" type="button">跳过 ↗</button>
+  </div>
+ </div>
+ <div class="splash-intro-bottom">
+  <div class="splash-intro-caption">用镜头，记录值得记录的时间。</div>
+  <button class="splash-intro-enter" id="splash-intro-enter" type="button">ENTER</button>
+  <div class="splash-intro-status" id="splash-intro-status" aria-live="polite">AN INTRODUCTION TO MY VISUAL WORLD</div>
+ </div>
+</div>
 <section class="view active" id="gallery" aria-label="摄影影集">
  <div class="webgl" id="gallery-scene"></div>
  <div class="view-copy"><div class="side-note left">洋 / 个人视觉档案</div><div class="side-note right">摄影 · 技术 · 日常</div><div class="gallery-brand">YANG<span style="color:var(--warm)">.</span></div><div class="gallery-sub">徕卡光学不负此刻。</div><div class="gallery-caption" id="gallery-caption"><span>摄影记录</span></div><div class="gallery-hint" id="gallery-hint">拖动旋转 · 点击查看作品</div><div class="gallery-counter" id="gallery-counter"></div></div>
@@ -115,6 +131,7 @@
 <script src="upload-config.js"></script>
 <script src="upload-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+<script src="intro.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';

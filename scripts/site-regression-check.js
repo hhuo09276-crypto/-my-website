@@ -107,6 +107,28 @@ check('Worker persists portfolio entries in the repository manifest',
   fs.readFileSync(path.join(root, 'cloudflare', 'worker.mjs'), 'utf8').includes('pathname === "/api/projects"') &&
   fs.existsSync(path.join(root, 'data', 'portfolio.json')));
 
+
+const introPath = path.join(root, 'intro.js');
+const introCssPath = path.join(root, 'intro.css');
+const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
+check('Opening intro overlay and original uploaded MP4 are connected',
+  has('id="splash-intro"') &&
+  has('src="assets/splash-intro-v05.mp4"') &&
+  has('href="intro.css"') &&
+  has('src="intro.js"') &&
+  fs.existsSync(introVideoPath) &&
+  fs.statSync(introVideoPath).size > 0);
+check('Intro interactions include ENTER, skip, 85 percent volume, and reduced-motion fallback',
+  fs.existsSync(introPath) &&
+  fs.readFileSync(introPath, 'utf8').includes('video.volume = 0.85') &&
+  fs.readFileSync(introPath, 'utf8').includes('reducedMotion.matches') &&
+  fs.readFileSync(introPath, 'utf8').includes('splash-intro-skip') &&
+  fs.readFileSync(introPath, 'utf8').includes('splash-intro-enter'));
+if (fs.existsSync(introPath)) {
+  const result = spawnSync(process.execPath, ['--check', introPath], { encoding: 'utf8' });
+  check('Opening intro JavaScript syntax', result.status === 0, result.stderr.trim());
+}
+
 const uploadClientPath = path.join(root, 'upload-client.js');
 check('Photo uploader client file exists', fs.existsSync(uploadClientPath));
 if (fs.existsSync(uploadClientPath)) {
