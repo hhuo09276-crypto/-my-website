@@ -113,6 +113,16 @@ check('Worker persists portfolio entries in the repository manifest',
 const introPath = path.join(root, 'intro.js');
 const introCssPath = path.join(root, 'intro.css');
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
+check('Opening intro uses cache-busted CSS and JavaScript and eagerly preloads the video',
+  has('href="intro.css?v=20261205-2"') &&
+  has('src="intro.js?v=20261205-2"') &&
+  has('preload="auto"'));
+check('Video end transition has ended, timeupdate, and stalled fallbacks',
+  fs.existsSync(introPath) &&
+  fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",') &&
+  fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("timeupdate",') &&
+  fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("stalled",') &&
+  fs.readFileSync(introPath, 'utf8').includes('scheduleEndFallback(12000)'));
 check('Video intro and user-uploaded ENTER image are connected',
   has('src="assets/splash-intro-v05.mp4"') &&
   has('src="images/20261205133547319-lztucoy-20261205-211826.png"') &&
