@@ -113,19 +113,24 @@ check('Worker persists portfolio entries in the repository manifest',
 const introPath = path.join(root, 'intro.js');
 const introCssPath = path.join(root, 'intro.css');
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
-check('Opening intro overlay and original uploaded MP4 are connected',
-  has('id="splash-intro"') &&
+check('Video intro and user-uploaded ENTER image are connected',
   has('src="assets/splash-intro-v05.mp4"') &&
-  has('href="intro.css"') &&
-  has('src="intro.js"') &&
+  has('src="images/20261205133547319-lztucoy-20261205-211826.png"') &&
+  has('id="splash-intro-image-screen"') &&
+  has('id="splash-intro-enter"') &&
   fs.existsSync(introVideoPath) &&
-  fs.statSync(introVideoPath).size > 0);
-check('Intro interactions include ENTER, skip, 85 percent volume, and reduced-motion fallback',
+  fs.statSync(introVideoPath).size > 0 &&
+  fs.existsSync(path.join(root, 'images', '20261205133547319-lztucoy-20261205-211826.png')));
+check('Image ENTER hotspot is positioned independently over the original artwork',
+  fs.existsSync(introCssPath) &&
+  fs.readFileSync(introCssPath, 'utf8').includes('.splash-intro-hotspot') &&
+  fs.readFileSync(introCssPath, 'utf8').includes('aspect-ratio:16/9'));
+check('Video-to-image transition, skip, sound and reduced-motion fallback exist',
   fs.existsSync(introPath) &&
-  fs.readFileSync(introPath, 'utf8').includes('video.volume = 0.85') &&
-  fs.readFileSync(introPath, 'utf8').includes('reducedMotion.matches') &&
-  fs.readFileSync(introPath, 'utf8').includes('splash-intro-skip') &&
-  fs.readFileSync(introPath, 'utf8').includes('splash-intro-enter'));
+  fs.readFileSync(introPath, 'utf8').includes('video.volume=.85') &&
+  fs.readFileSync(introPath, 'utf8').includes('reduced.matches') &&
+  fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",showImage)') &&
+  fs.readFileSync(introPath, 'utf8').includes('skip.addEventListener("click",showImage)'));
 if (fs.existsSync(introPath)) {
   const result = spawnSync(process.execPath, ['--check', introPath], { encoding: 'utf8' });
   check('Opening intro JavaScript syntax', result.status === 0, result.stderr.trim());
