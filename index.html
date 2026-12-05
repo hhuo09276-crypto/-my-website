@@ -76,7 +76,7 @@
 <div class="upload-overlay" id="upload-overlay" aria-hidden="true">
  <section class="upload-dialog" role="dialog" aria-modal="true" aria-labelledby="upload-title">
   <header class="upload-header">
-   <div><p class="upload-eyebrow">PRIVATE IMAGE LIBRARY</p><h2 class="upload-title" id="upload-title">图片管理</h2><p class="upload-description">通过 GitHub 账号验证后，将原始图片文件保存到网站仓库。</p></div>
+   <div><p class="upload-eyebrow">PRIVATE IMAGE LIBRARY</p><h2 class="upload-title" id="upload-title">图片管理</h2><p class="upload-description">通过 GitHub 账号验证后，可将原始图片和开场 MP4 保存到网站仓库。</p></div>
    <button class="upload-close" id="upload-close" type="button" aria-label="关闭图片管理">×</button>
   </header>
   <div class="upload-auth-card">
@@ -95,6 +95,18 @@
    <p class="upload-progress" id="upload-progress" aria-live="polite">原图直传，不进行压缩或转码。</p>
    <div class="upload-actions"><button class="upload-primary" id="upload-submit" type="button" disabled>上传到 images/</button></div>
    <div class="upload-results" id="upload-results" aria-live="polite"></div>
+   <div class="upload-video-card">
+    <div class="upload-video-copy">
+     <p class="upload-video-title">网站开场动画 · INTRO VIDEO</p>
+     <p class="upload-video-help">上传 4K MP4 原文件，固定保存至 assets/splash-intro-v05.mp4，不压缩、不转码。单个文件最大 12 MB。</p>
+    </div>
+    <input class="upload-file-input" id="intro-video-input" type="file" accept="video/mp4,.mp4">
+    <div class="upload-actions">
+     <button class="upload-secondary" id="intro-video-select" type="button">选择 MP4 视频</button>
+     <button class="upload-primary" id="intro-video-submit" type="button" disabled>上传开场视频</button>
+    </div>
+    <p class="upload-progress" id="intro-video-status" aria-live="polite">尚未选择视频。</p>
+   </div>
   </div>
   <p class="upload-note">图片上传成功后，可点击每张照片旁的“加入作品集”，填写标题、分类和说明。保存后会同时显示在首页 3D 影集与“作品档案”页面。原图不会被压缩或转码。</p>
  </section>

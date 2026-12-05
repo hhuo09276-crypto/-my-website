@@ -23,6 +23,11 @@
   const progress = $("upload-progress");
   const results = $("upload-results");
   const submitButton = $("upload-submit");
+  const introVideoInput = $("intro-video-input");
+  const introVideoSelectButton = $("intro-video-select");
+  const introVideoSubmitButton = $("intro-video-submit");
+  const introVideoStatus = $("intro-video-status");
+  const MAX_INTRO_VIDEO_BYTES = 12 * 1024 * 1024;
 
   if (!overlay || !openButton || !closeButton || !loginButton || !authStatus) return;
 
@@ -237,6 +242,7 @@
     loginButton.hidden = Boolean(sessionId);
     logoutButton.hidden = !sessionId;
     fileArea.hidden = !sessionId;
+    if (introVideoSubmitButton) introVideoSubmitButton.disabled = !sessionId || !selectedIntroVideo || busy;
     if (!configured) {
       loginButton.disabled = true;
       authStatus.textContent = "上传服务尚未连接。完成 cloudflare/UPLOAD_SETUP.md 中的 Cloudflare 与 GitHub App 配置后，把 Worker 地址填入 upload-config.js。";
@@ -280,6 +286,95 @@
     results.replaceChildren();
     setProgress(selectedFiles.length ? "已选择 " + selectedFiles.length + " 张图片。" : "请选择图片文件。");
     renderFiles();
+  }
+
+
+  let selectedIntroVideo = null;
+
+  function updateIntroVideoSelection(file) {
+    selectedIntroVideo = null;
+    if (!file) {
+      introVideoStatus.textContent = "尚未选择视频。";
+      introVideoSubmitButton.disabled = true;
+      return;
+    }
+    if (!/\.mp4$/i.test(file.name) || (file.type && file.type !== "video/mp4")) {
+      introVideoStatus.textContent = "请选择 MP4 格式的视频文件。";
+      introVideoSubmitButton.disabled = true;
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_INTRO_VIDEO_BYTES) {
+      introVideoStatus.textContent = "视频不能为空，且文件大小不能超过 12 MB。";
+      introVideoSubmitButton.disabled = true;
+      return;
+    }
+    selectedIntroVideo = file;
+    introVideoStatus.textContent = "已选择：" + file.name + "（" + formatSize(file.size) + "）。";
+    introVideoSubmitButton.disabled = !sessionId || busy;
+  }
+
+  async function waitForIntroVideoPublished(expectedSize) {
+    const deadline = Date.now() + 180000;
+    let attempt = 0;
+    while (Date.now() < deadline) {
+      attempt += 1;
+      try {
+        const assetUrl = new URL("assets/splash-intro-v05.mp4", document.baseURI);
+        assetUrl.searchParams.set("verify", String(Date.now()) + "-" + attempt);
+        const response = await fetch(assetUrl, { method: "HEAD", cache: "no-store" });
+        if (response.ok) {
+          const publishedSize = Number(response.headers.get("Content-Length") || 0);
+          if (!publishedSize || publishedSize === expectedSize) return true;
+        }
+      } catch {
+        // Pages may still be deploying. Retry until the verification window ends.
+      }
+      introVideoStatus.textContent = "视频已提交到 GitHub，正在等待网站发布资源……";
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+    return false;
+  }
+
+  async function uploadIntroVideo() {
+    if (busy || !sessionId || !selectedIntroVideo) return;
+    const file = selectedIntroVideo;
+    busy = true;
+    introVideoSubmitButton.disabled = true;
+    introVideoSelectButton.disabled = true;
+    introVideoInput.disabled = true;
+    introVideoStatus.textContent = "正在原样上传 MP4……";
+    try {
+      const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      const isMp4 = bytes.length >= 8 &&
+        String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]) === "ftyp";
+      if (!isMp4) throw new Error("文件内容不是有效的 MP4 容器。");
+
+      const data = await apiRequest("/api/upload-intro-video", {
+        method: "POST",
+        headers: {
+          "Content-Type": "video/mp4",
+          "X-Upload-Filename": file.name
+        },
+        body: file
+      });
+      introVideoStatus.textContent = "GitHub 已保存原始视频，正在等待 Pages 发布……";
+      const published = await waitForIntroVideoPublished(file.size);
+      if (published) {
+        introVideoStatus.textContent = "开场视频已上线并验证可访问。路径：assets/splash-intro-v05.mp4";
+      } else {
+        introVideoStatus.textContent = "视频已提交到 GitHub，但 3 分钟内未确认 Pages 发布。不要重复上传；可查看提交记录：" + (data.commitSha || "");
+      }
+      selectedIntroVideo = null;
+      introVideoInput.value = "";
+    } catch (error) {
+      introVideoStatus.textContent = "视频上传失败：" + error.message;
+    } finally {
+      busy = false;
+      introVideoSelectButton.disabled = false;
+      introVideoInput.disabled = false;
+      introVideoSubmitButton.disabled = !sessionId || !selectedIntroVideo;
+      renderFiles();
+    }
   }
 
   function buildUploadBatches(files) {
@@ -440,6 +535,10 @@
     updateAuthUi();
     setProgress("已在此浏览器退出。加密授权凭据将在 1 小时内自动失效。");
   });
+
+  introVideoSelectButton.addEventListener("click", () => introVideoInput.click());
+  introVideoInput.addEventListener("change", () => updateIntroVideoSelection(introVideoInput.files?.[0] || null));
+  introVideoSubmitButton.addEventListener("click", uploadIntroVideo);
 
   fileInput.addEventListener("change", () => selectFiles(fileInput.files));
   dropZone.addEventListener("click", () => fileInput.click());

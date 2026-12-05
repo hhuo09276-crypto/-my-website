@@ -91,6 +91,18 @@ check('Batch uploader respects file, size, and count limits',
   uploadClient.includes('MAX_BATCH_FILES') &&
   uploadWorker.includes('MAX_BATCH_BYTES') &&
   uploadWorker.includes('MAX_BATCH_FILES'));
+check('Opening video upload UI is available inside the authenticated media manager',
+  has('id="intro-video-input"') && has('id="intro-video-submit"') &&
+  uploadClient.includes('uploadIntroVideo'));
+check('Worker only accepts a bounded original MP4 and stores it at the fixed assets path',
+  uploadWorker.includes('pathname === "/api/upload-intro-video"') &&
+  uploadWorker.includes('MAX_INTRO_VIDEO_BYTES') &&
+  uploadWorker.includes('assets/splash-intro-v05.mp4') &&
+  uploadWorker.includes('new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp"'));
+check('Opening video is verified by URL and byte length after Pages deployment',
+  uploadClient.includes('waitForIntroVideoPublished') &&
+  uploadClient.includes('assets/splash-intro-v05.mp4') &&
+  uploadClient.includes('Content-Length'));
 check('Worker persists portfolio entries in the repository manifest',
   fs.readFileSync(path.join(root, 'cloudflare', 'worker.mjs'), 'utf8').includes('pathname === "/api/projects"') &&
   fs.existsSync(path.join(root, 'data', 'portfolio.json')));

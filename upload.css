@@ -47,3 +47,10 @@
 .upload-project-controls{display:flex;gap:8px;flex-wrap:wrap}
 .upload-project-feedback{min-height:16px;margin:0;color:#d9a984;font-size:11px;line-height:1.6}
 @media(max-width:640px){.upload-result-row{align-items:flex-start}.upload-add-project{flex:1 1 100%}.upload-project-controls>*{flex:1}}
+
+.upload-video-card{display:grid;gap:10px;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:7px;background:#ffffff04}
+.upload-video-title{margin:0;color:var(--ink);font-size:12px;font-weight:500;letter-spacing:.08em}
+.upload-video-help{margin:6px 0 0;color:var(--mute);font-size:11px;line-height:1.7}
+.upload-video-card .upload-file-input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#intro-video-status{margin:0;min-height:18px;overflow-wrap:anywhere}
+@media(max-width:640px){.upload-video-card{padding:11px}.upload-video-card .upload-actions{display:grid;grid-template-columns:1fr 1fr}}

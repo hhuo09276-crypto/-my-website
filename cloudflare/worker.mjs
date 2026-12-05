@@ -5,6 +5,7 @@ const IMAGE_DIRECTORY = "images";
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_BATCH_BYTES = 30 * 1024 * 1024;
 const MAX_BATCH_FILES = 20;
+const MAX_INTRO_VIDEO_BYTES = 12 * 1024 * 1024;
 const SESSION_LIFETIME_SECONDS = 60 * 60;
 const API_VERSION = "2026-03-10";
 const IMAGE_EXTENSIONS = new Set([
@@ -161,7 +162,7 @@ async function hasWriteInstallation(accessToken) {
   return false;
 }
 
-async function readLimitedBody(request) {
+async function readLimitedBody(request, maxBytes = MAX_FILE_BYTES, tooLargeMessage = "单张图片不能超过 25 MB。") {
   if (!request.body) throw new Error("未收到文件内容。");
   const reader = request.body.getReader();
   const chunks = [];
@@ -170,9 +171,9 @@ async function readLimitedBody(request) {
     const item = await reader.read();
     if (item.done) break;
     total += item.value.byteLength;
-    if (total > MAX_FILE_BYTES) {
+    if (total > maxBytes) {
       await reader.cancel();
-      const error = new Error("单张图片不能超过 25 MB。");
+      const error = new Error(tooLargeMessage);
       error.status = 413;
       throw error;
     }
@@ -341,6 +342,75 @@ async function handleApi(request, env, pathname) {
       login: session.login,
       expiresAt: session.expiresAt
     });
+  }
+
+  if (pathname === "/api/upload-intro-video" && request.method === "POST") {
+    const contentType = (request.headers.get("Content-Type") || "").toLowerCase();
+    if (contentType !== "video/mp4" && contentType !== "application/octet-stream") {
+      return jsonResponse(request, env, { error: "开场动画只接受 MP4 视频。" }, 415);
+    }
+
+    const providedName = request.headers.get("X-Upload-Filename") || "";
+    if (!providedName || !/\.mp4$/i.test(providedName)) {
+      return jsonResponse(request, env, { error: "请选择 MP4 视频文件。" }, 400);
+    }
+
+    let bytes;
+    try {
+      bytes = await readLimitedBody(
+        request,
+        MAX_INTRO_VIDEO_BYTES,
+        "开场视频最大 12 MB。"
+      );
+    } catch (error) {
+      return jsonResponse(request, env, { error: error.message || "读取开场视频失败。" }, error.status || 400);
+    }
+    if (bytes.length < 12 || new TextDecoder().decode(bytes.slice(4, 8)) !== "ftyp") {
+      return jsonResponse(request, env, { error: "文件内容不是有效的 MP4 视频。" }, 400);
+    }
+
+    const apiRoot = "/repos/" + OWNER + "/" + REPOSITORY;
+    const videoPath = "assets/splash-intro-v05.mp4";
+    let existingSha = "";
+    try {
+      const existing = await githubRequest(
+        apiRoot + "/contents/" + videoPath + "?ref=" + BRANCH,
+        session.accessToken
+      );
+      existingSha = existing.sha || "";
+    } catch (error) {
+      if (error.status !== 404) {
+        return jsonResponse(request, env, { error: error.message || "无法检查现有视频文件。" }, error.status || 502);
+      }
+    }
+
+    try {
+      const saved = await githubRequest(
+        apiRoot + "/contents/" + videoPath,
+        session.accessToken,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: "Upload original splash intro video",
+            content: bytesToBase64(bytes),
+            ...(existingSha ? { sha: existingSha } : {}),
+            branch: BRANCH
+          })
+        }
+      );
+      return jsonResponse(request, env, {
+        success: true,
+        path: videoPath,
+        size: bytes.length,
+        sha: saved.content?.sha || "",
+        commitSha: saved.commit?.sha || "",
+        fileUrl: saved.content?.html_url || ""
+      }, 201);
+    } catch (error) {
+      const status = error.status === 401 ? 401 : error.status === 403 ? 403 : 502;
+      return jsonResponse(request, env, { error: error.message || "GitHub 保存开场视频失败。" }, status);
+    }
   }
 
   if (pathname === "/api/upload-batch" && request.method === "POST") {
