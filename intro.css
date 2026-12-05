@@ -14,6 +14,7 @@
 #splash-intro.is-image-screen .splash-intro-image-screen{opacity:1;visibility:visible;pointer-events:auto}
 .splash-intro-art{position:relative;width:min(100vw,177.7778vh);aspect-ratio:16/9;max-height:100vh;overflow:hidden}
 .splash-intro-art img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.splash-intro-art:after{content:"";position:absolute;z-index:2;left:34%;top:83.5%;width:34%;height:12%;background:#000;pointer-events:none}
 .splash-intro-hotspot{position:absolute;left:21.35%;top:71.7%;width:11.1%;height:5.5%;padding:0;border:0;border-radius:999px;background:transparent;cursor:pointer;touch-action:manipulation}
 .splash-intro-hotspot:focus-visible{outline:2px solid #fff;outline-offset:4px;background:#ffffff12}
 .splash-intro-status{position:absolute;z-index:4;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;min-height:12px;color:#ffffffa8;font:9px var(--sans,system-ui,sans-serif);letter-spacing:.16em;text-shadow:0 1px 10px #000;pointer-events:none;opacity:0;transition:opacity .3s}
