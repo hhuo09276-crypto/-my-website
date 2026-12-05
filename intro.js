@@ -61,6 +61,11 @@
   video.addEventListener("error",()=>showImage("视频暂时无法播放，点击图片进入影集"));
   video.addEventListener("stalled",()=>scheduleEndFallback(8000));
 
+  video.addEventListener("click",async()=>{
+    if(imageShown||leaving||!video.paused)return;
+    try{video.muted=true;updateSound();await video.play();}
+    catch(_){showImage("视频无法在当前浏览器播放，点击图片进入影集");}
+  });
   sound.addEventListener("click",async()=>{
     video.muted=!video.muted;video.volume=.85;updateSound();
     if(!video.muted&&video.paused&&!imageShown){
@@ -80,8 +85,12 @@
   updateSound();
   video.volume=.85;
   video.muted=true;
+  video.playsInline=true;
+  video.setAttribute("playsinline","");
+  video.setAttribute("webkit-playsinline","true");
 
   // Keep the original muted inline intro on mobile and desktop.
+  video.autoplay=true;
   // Respect the system reduced-motion preference by showing the existing ENTER artwork.
   if(reduced.matches){
     showImage("减少动态效果已启用，点击图片上的 ENTER 进入影集");

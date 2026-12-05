@@ -62,7 +62,7 @@
 </head>
 <body>
 <div id="splash-intro" role="dialog" aria-modal="true" aria-label="网站开场动画">
- <video id="splash-intro-video" src="assets/splash-intro-v05.mp4" muted playsinline preload="none"></video>
+ <video id="splash-intro-video" src="assets/splash-intro-v05.mp4" autoplay muted playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-player-fullscreen="false" preload="none" disablepictureinpicture></video>
  <div class="splash-intro-top">
   <div class="splash-intro-brand">YANG. <span>PHOTOGRAPHY · VISUAL ARCHIVE</span></div>
   <div class="splash-intro-actions">
@@ -139,7 +139,7 @@
 <script src="upload-config.js"></script>
 <script src="upload-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="intro.js?v=20261205-4"></script>
+<script src="intro.js?v=20261205-5"></script>
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -409,6 +409,16 @@ function getOptimizedImageUrl(source,width=1200){
 }
 function applyResponsiveImage(img,source,options={}){
  if(!img||!source)return;
+ const originalUrl=new URL(source,document.baseURI).href;
+ let usedOriginalFallback=false;
+ img.addEventListener('error',()=>{
+  if(usedOriginalFallback)return;
+  usedOriginalFallback=true;
+  img.removeAttribute('srcset');img.removeAttribute('sizes');
+  img.src=originalUrl;
+  const stack=img.closest('.project-stack');
+  if(stack)stack.style.setProperty('--stack-photo','url("'+originalUrl+'")');
+ },{once:true});
  const widths=options.widths||[480,768,1200,1600];
  img.srcset=widths.map(width=>getOptimizedImageUrl(source,width)+' '+width+'w').join(', ');
  img.sizes=options.sizes||'(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 32vw';
@@ -418,7 +428,12 @@ function applyResponsiveImage(img,source,options={}){
 }
 /* Keep the existing 3D texture queue and concurrency controls; only cap source dimensions. */
 const queueTextureOriginal=queueTexture;
-queueTexture=function(source,success,failure){return queueTextureOriginal(getOptimizedImageUrl(source,1200),success,failure);};
+queueTexture=function(source,success,failure){
+ const optimized=getOptimizedImageUrl(source,1200);
+ const original=new URL(source,document.baseURI).href;
+ if(optimized===original)return queueTextureOriginal(optimized,success,failure);
+ return queueTextureOriginal(optimized,success,()=>queueTextureOriginal(original,success,failure));
+};
 /* Add responsive variants after the original project cards and click handlers are created. */
 const initProjectsOriginal=initProjects;
 initProjects=function(){

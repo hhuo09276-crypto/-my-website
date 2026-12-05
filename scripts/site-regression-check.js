@@ -121,14 +121,15 @@ check('Worker persists portfolio entries in the repository manifest',
 const introPath = path.join(root, 'intro.js');
 const introCssPath = path.join(root, 'intro.css');
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
-check('Opening intro uses cache-busted assets without eager video preload',
+check('Opening intro uses cache-busted assets with muted inline mobile playback',
   has('href="intro.css?v=20261205-2"') &&
-  has('src="intro.js?v=20261205-4"') &&
-  has('preload="none"') && !has(' autoplay '));
+  has('src="intro.js?v=20261205-5"') &&
+  has('preload="none"') && has('autoplay muted playsinline') &&
+  has('webkit-playsinline="true"'));
 
-check('Gallery background uses the small WebP asset instead of the 25 MB PNG',
-  has('#gallery{background-image:url("images/gallery-background.webp");') &&
-  fs.existsSync(path.join(root, 'images', 'gallery-background.webp')));
+check('Gallery background keeps the selected original butterfly film artwork',
+  has('#gallery{background-image:url("images/img_1796384795240833.png");') &&
+  fs.existsSync(path.join(root, 'images', 'img_1796384795240833.png')));
 check('Project photo stacks reuse the card image instead of requesting two extra photos',
   has("stack.style.cssText='--stack-photo:url") &&
   has("['back','mid'].forEach(layerName=>") &&
@@ -140,8 +141,13 @@ check('Mobile and desktop both retain muted inline video intro playback',
   !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('mobileLightMode') &&
   !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.removeAttribute("src")') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.preload="metadata"') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.playsInline=true') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('const playback=video.play()'));
 
+check('Optimized project images fall back to the original same-site asset on CDN failure',
+  has("img.addEventListener('error'") &&
+  has("img.removeAttribute('srcset')") &&
+  has('const original=new URL(source,document.baseURI).href'));
 check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.existsSync(introPath) &&
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",') &&
