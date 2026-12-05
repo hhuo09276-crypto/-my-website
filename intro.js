@@ -80,8 +80,23 @@
   updateSound();
   video.volume=.85;
   video.muted=true;
-  if(reduced.matches){showImage("减少动态效果已启用，点击图片上的 ENTER 进入影集");return;}
 
+  // Mobile devices use the lightweight image entrance and do not fetch the intro MP4.
+  const mobileLightMode=window.matchMedia("(pointer:coarse)").matches||window.innerWidth<=640;
+  if(reduced.matches||mobileLightMode){
+    video.pause();
+    video.removeAttribute("src");
+    video.preload="none";
+    video.load();
+    showImage(reduced.matches
+      ?"减少动态效果已启用，点击图片上的 ENTER 进入影集"
+      :"移动端轻量开场已启用，点击图片上的 ENTER 进入影集");
+    return;
+  }
+
+  // Desktop playback is requested explicitly; metadata is preferred over eager full-file preload.
+  video.preload="metadata";
+  video.load();
   scheduleEndFallback(12000);
   const playback=video.play();
   if(playback&&typeof playback.catch==="function"){
