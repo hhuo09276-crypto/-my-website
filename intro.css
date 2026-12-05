@@ -16,5 +16,5 @@
 #splash-intro.is-ready .splash-intro-enter{opacity:1;visibility:visible;transform:translateY(0)}
 .splash-intro-enter:hover{background:#ffffff1b;border-color:#fff}
 .splash-intro-status{min-height:12px;color:#ffffffa8;font:9px var(--sans,system-ui,sans-serif);letter-spacing:.16em;text-shadow:0 1px 10px #000}
-@media(max-width:640px){.splash-intro-top{top:max(16px,env(safe-area-inset-top));left:16px;right:16px}.splash-intro-control{min-height:34px;padding:0 10px;font-size:9px}.splash-intro-bottom{bottom:max(24px,env(safe-area-inset-bottom))}.splash-intro-enter{min-height:44px;min-width:132px}}
+@media(max-width:640px){#splash-intro video{will-change:opacity}.splash-intro-top{top:max(16px,env(safe-area-inset-top));left:16px;right:16px}.splash-intro-control{min-height:34px;padding:0 10px;font-size:9px;backdrop-filter:none;-webkit-backdrop-filter:none;background:#08080899}.splash-intro-bottom{bottom:max(24px,env(safe-area-inset-bottom))}.splash-intro-enter{min-height:44px;min-width:132px;backdrop-filter:none;-webkit-backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){#splash-intro{transition:none}.splash-intro-enter{transition:none}}
