@@ -63,12 +63,14 @@ check('Portfolio manifest is preloaded and uses a revalidating cache request',
   has("fetch(manifestUrl,{cache:'no-cache'})"));
 check('External rendering CDNs are preconnected',
   has('href="https://cdn.jsdelivr.net"') && has('href="https://cdnjs.cloudflare.com"'));
-check('WebGL render resolution is capped for high-DPI performance',
-  has('r.setPixelRatio(Math.min(devicePixelRatio||1,1.5))'));
-check('Gallery textures load with bounded concurrency',
-  has('activeTextureLoads<3') && has('queueTexture(w.src'));
-check('Gallery animation is frame-limited while preserving rotation speed',
-  has('elapsed<1000/45') && has('elapsed/(1000/60)'));
+check('WebGL render resolution is capped with a lower mobile pixel ratio',
+  has("coarse?1:1.35") && has("antialias:!coarse"));
+check('Gallery textures load on demand near the visible hemisphere with bounded concurrency',
+  has('maxTextureLoads=matchMedia') && has('textureScanPosition.z>-1.5') && has('loadVisibleGalleryTextures(now)'));
+check('Gallery and About animation frame rates are capped for mobile performance',
+  has('1000/30:1000/45') && has('elapsed/(1000/60)'));
+check('About track layout measurements are throttled',
+  has('now-lastTrackUpdate>80'));
 check('Portfolio manifest is loaded before the gallery and project views render',
   has("data/portfolio.json") && has("await loadPortfolioWorks()"));
 const uploadClient = fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8');
