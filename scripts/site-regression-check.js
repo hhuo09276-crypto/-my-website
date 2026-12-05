@@ -140,7 +140,7 @@ check('Video-to-image transition, skip, sound and reduced-motion fallback exist'
   fs.readFileSync(introPath, 'utf8').includes('video.volume=.85') &&
   fs.readFileSync(introPath, 'utf8').includes('reduced.matches') &&
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",()=>showImage("视频播放完成，点击图片上的 ENTER 进入影集"))') &&
-  fs.readFileSync(introPath, 'utf8').includes('skip.addEventListener("click",showImage)'));
+  fs.readFileSync(introPath, 'utf8').includes('skip.addEventListener("click",()=>showImage("已跳过视频，点击图片上的 ENTER 进入影集"))'));
 if (fs.existsSync(introPath)) {
   const result = spawnSync(process.execPath, ['--check', introPath], { encoding: 'utf8' });
   check('Opening intro JavaScript syntax', result.status === 0, result.stderr.trim());
