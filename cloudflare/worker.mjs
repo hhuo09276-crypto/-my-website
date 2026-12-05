@@ -8,6 +8,7 @@ const MAX_BATCH_FILES = 20;
 const MAX_INTRO_VIDEO_BYTES = 12 * 1024 * 1024;
 const SESSION_LIFETIME_SECONDS = 60 * 60;
 const API_VERSION = "2026-03-10";
+const unsafeNameCharacters = /[<>"'&]/g;
 const IMAGE_EXTENSIONS = new Set([
   "jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif", "bmp", "tif", "tiff"
 ]);
@@ -219,6 +220,7 @@ function safeImageName(encodedName) {
   }
   const cleaned = original
     .normalize("NFC")
+    .replace(unsafeNameCharacters, "_")
     .replace(/[\\/\u0000-\u001f\u007f]/g, "_")
     .replace(/\.\.+/g, "_")
     .replace(/^\.+/, "")

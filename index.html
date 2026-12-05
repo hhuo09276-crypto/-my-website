@@ -240,7 +240,53 @@ function galleryWheel(e){if(state.selected!==null)return;e.preventDefault();stat
 function selectWork(i){state.selected=i;state.overview=false;$('gallery-hint').textContent='再次点击作品，查看详细介绍';state.meshes.forEach((m,j)=>{const chosen=j===i;gsap.to(m.position,{x:chosen?0:m.userData.base.x*1.75,y:chosen?0:m.userData.base.y*1.75,z:chosen?5:m.userData.base.z*1.75,duration:.8,ease:'power4.out'});gsap.to(m.scale,{x:chosen?Math.min(6,innerWidth/170):m.userData.baseScale.x,y:chosen?Math.min(4,innerHeight/150):m.userData.baseScale.y,duration:.8,ease:'power4.out'});m.material.opacity=chosen?1:.18})}
 function openOverview(i){state.overview=true;const w=works[i];$('overview-image').src=w.src;$('overview-title').textContent=w.title;$('overview-meta').textContent=w.category;$('overview-desc').textContent=w.desc;$('overview').classList.add('open')}
 function clearSelection(){state.selected=null;state.overview=false;$('gallery-hint').textContent='拖动旋转 · 点击查看作品';state.meshes.forEach(m=>{gsap.to(m.position,{x:m.userData.base.x,y:m.userData.base.y,z:m.userData.base.z,duration:.7,ease:'power4.out'});gsap.to(m.scale,{x:m.userData.baseScale.x,y:m.userData.baseScale.y,duration:.7,ease:'power4.out'});m.material.opacity=1})}
-function initProjects(){const grid=$('project-grid');if(grid.dataset.ready)return;grid.dataset.ready='1';works.forEach((w,i)=>{const c=document.createElement('article');c.className='project-card';c.innerHTML='<div class="project-stack" style="--stack-photo:url(\''+w.src+'\')"><div class="project-stack-layer stack-back" aria-hidden="true"></div><div class="project-stack-layer stack-mid" aria-hidden="true"></div><div class="project-media"><img src="'+w.src+'" alt="'+escapeHtml(w.title)+'" loading="lazy" decoding="async" fetchpriority="low"><span class="project-chip">'+String(i+1).padStart(2,'0')+'　'+escapeHtml(w.category)+'</span></div></div><div class="project-name">'+escapeHtml(w.title)+'</div><div class="project-meta">'+escapeHtml(w.category)+'</div>';c.addEventListener('click',()=>openOverview(i));grid.appendChild(c)})}
+function initProjects(){
+ const grid=$('project-grid');
+ if(!grid||grid.dataset.ready)return;
+ grid.dataset.ready='1';
+ works.forEach((w,i)=>{
+  const card=document.createElement('article');
+  card.className='project-card';
+  card.setAttribute('role','button');
+  card.tabIndex=0;
+  card.setAttribute('aria-label',w.title+'，'+w.category+'，查看作品详情');
+  const imageUrl=new URL(w.src,document.baseURI).href;
+  const stack=document.createElement('div');
+  stack.className='project-stack';
+  stack.style.setProperty('--stack-photo','url("'+imageUrl+'")');
+  ['back','mid'].forEach(layerName=>{
+   const layer=document.createElement('div');
+   layer.className='project-stack-layer stack-'+layerName;
+   layer.setAttribute('aria-hidden','true');
+   stack.appendChild(layer);
+  });
+  const media=document.createElement('div');
+  media.className='project-media';
+  const image=document.createElement('img');
+  image.src=imageUrl;
+  image.alt=w.title;
+  image.loading='lazy';
+  image.decoding='async';
+  image.setAttribute('fetchpriority','low');
+  const chip=document.createElement('span');
+  chip.className='project-chip';
+  chip.textContent=String(i+1).padStart(2,'0')+'　'+w.category;
+  media.append(image,chip);
+  stack.appendChild(media);
+  const name=document.createElement('div');
+  name.className='project-name';
+  name.textContent=w.title;
+  const meta=document.createElement('div');
+  meta.className='project-meta';
+  meta.textContent=w.category;
+  card.append(stack,name,meta);
+  card.addEventListener('click',()=>openOverview(i));
+  card.addEventListener('keydown',event=>{
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview(i)}
+  });
+  grid.appendChild(card);
+ });
+}
 function setupAboutInteractions(){
  if(state.aboutEventController)return;
  const controller=new AbortController(),opts={signal:controller.signal},about=$('about');
