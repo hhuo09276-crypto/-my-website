@@ -97,6 +97,8 @@ check('Batch uploader respects file, size, and count limits',
 check('Opening video upload UI is available inside the authenticated media manager',
   has('id="intro-video-input"') && has('id="intro-video-submit"') &&
   uploadClient.includes('uploadIntroVideo'));
+check('Project cards build manifest content with safe DOM properties, not HTML interpolation',
+  has('image.src=imageUrl') && has('stack.style.setProperty') && !has('c.innerHTML'));
 check('Worker only accepts a bounded original MP4 and stores it at the fixed assets path',
   uploadWorker.includes('pathname === "/api/upload-intro-video"') &&
   uploadWorker.includes('MAX_INTRO_VIDEO_BYTES') &&
@@ -178,7 +180,10 @@ if (fs.existsSync(workerPath)) {
     worker.includes('const OWNER = "hhuo09276-crypto"') &&
     worker.includes('const REPOSITORY = "-my-website"') &&
     worker.includes('const IMAGE_DIRECTORY = "images"'));
-  check('Worker checks the authorized GitHub account and site origin',
+  check('Uploaded image filenames reject HTML and quote characters before publishing',
+  worker.includes('const unsafeNameCharacters =') &&
+  worker.includes('.replace(unsafeNameCharacters, "_")'));
+check('Worker checks the authorized GitHub account and site origin',
     worker.includes('env.ALLOWED_GITHUB_LOGIN') && worker.includes('origin !== env.SITE_ORIGIN'));
   check('GitHub authorization uses state and PKCE',
     worker.includes('photo_oauth_state') && worker.includes('code_challenge_method'));
