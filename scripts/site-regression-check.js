@@ -123,7 +123,7 @@ const introCssPath = path.join(root, 'intro.css');
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
 check('Opening intro uses cache-busted assets without eager video preload',
   has('href="intro.css?v=20261205-2"') &&
-  has('src="intro.js?v=20261205-3"') &&
+  has('src="intro.js?v=20261205-4"') &&
   has('preload="none"') && !has(' autoplay '));
 
 check('Gallery background uses the small WebP asset instead of the 25 MB PNG',
