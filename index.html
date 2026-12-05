@@ -10,9 +10,12 @@
 <title>洋 — 个人视觉档案</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap"></noscript>
 <link rel="preload" as="image" href="images/oriental-pearl-close.webp" fetchpriority="high">
+<link rel="preload" as="fetch" href="data/portfolio.json" crossorigin="anonymous">
 <style>
 
 :root{--bg:#0c0c0d;--ink:#ededeb;--mute:#8a8a88;--pill:#1c1c1e;--pill-h:#262628;--line:#232325;--warm:#c88b61;--serif:'Newsreader',Georgia,serif;--sans:'Geist',ui-sans-serif,system-ui,sans-serif;--ease:cubic-bezier(.16,1,.3,1)}
@@ -123,8 +126,7 @@ const works=[
 async function loadPortfolioWorks(){
  try{
   const manifestUrl=new URL('data/portfolio.json',document.baseURI);
-  manifestUrl.searchParams.set('v',String(Date.now()));
-  const response=await fetch(manifestUrl,{cache:'no-store'});
+  const response=await fetch(manifestUrl,{cache:'no-cache'});
   if(!response.ok)return;
   const payload=await response.json();
   const items=Array.isArray(payload.items)?payload.items:[];
@@ -147,14 +149,36 @@ const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let activeView=location.hash.slice(1)||'gallery',aboutLoopActive=false,mouseX=0,mouseY=0;
 const gcEl=$('gallery-counter'); if(gcEl) gcEl.textContent='001 / '+String(works.length).padStart(3,'0');
 const state={gallery:false,about:false,renderer:null,scene:null,camera:null,group:null,meshes:[],raycaster:new THREE.Raycaster(),pointer:new THREE.Vector2(),drag:false,down:null,selected:null,overview:false,bot:null,aboutRenderer:null,aboutScene:null,aboutCamera:null,eyes:[],pupils:[],aboutPointer:{x:0,y:0,active:false},aboutEventController:null,halo:null,lastBlink:0};
-function rendererFor(el,alpha=true){const r=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,alpha,powerPreference:'high-performance'});r.setPixelRatio(Math.min(devicePixelRatio||1,2));r.setSize(innerWidth,innerHeight);r.outputColorSpace=THREE.SRGBColorSpace;r.setClearColor(0x0c0c0d,alpha?0:1);el.appendChild(r.domElement);return r}
-function texture(src,success,failure){new THREE.TextureLoader().load(src,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;success(t)},undefined,()=>failure?.())}
+function rendererFor(el,alpha=true){const r=new THREE.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,alpha,powerPreference:'high-performance'});r.setPixelRatio(Math.min(devicePixelRatio||1,1.5));r.setSize(innerWidth,innerHeight);r.outputColorSpace=THREE.SRGBColorSpace;r.setClearColor(0x0c0c0d,alpha?0:1);el.appendChild(r.domElement);return r}
+const textureLoader=new THREE.TextureLoader(),textureQueue=[];let activeTextureLoads=0;
+function pumpTextureQueue(){
+ while(activeTextureLoads<3&&textureQueue.length){
+  const task=textureQueue.shift();activeTextureLoads++;
+  textureLoader.load(task.src,t=>{
+   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,state.renderer?.capabilities.getMaxAnisotropy()||1);
+   task.success(t);activeTextureLoads--;pumpTextureQueue();
+  },undefined,()=>{
+   task.failure?.();activeTextureLoads--;pumpTextureQueue();
+  });
+ }
+}
+function queueTexture(src,success,failure){textureQueue.push({src,success,failure});pumpTextureQueue()}
 function initGallery(){if(state.gallery)return;state.gallery=true;state.renderer=rendererFor($('gallery-scene'),true);state.scene=new THREE.Scene();state.camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,100);state.camera.position.z=10;state.group=new THREE.Group();state.scene.add(state.group);
  const radius=innerWidth<=640?3.15:4.45,n=works.length;
- works.forEach((w,i)=>{const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),a=Math.PI*(3-Math.sqrt(5))*i;const pos=new THREE.Vector3(Math.cos(a)*r*radius,y*radius,Math.sin(a)*r*radius);const geo=new THREE.PlaneGeometry(1,1);const mat=new THREE.MeshBasicMaterial({color:0x242424,transparent:true,side:THREE.DoubleSide,depthWrite:false});const mesh=new THREE.Mesh(geo,mat);mesh.position.copy(pos);mesh.userData={index:i,base:pos.clone(),baseScale:new THREE.Vector3(1,1,1)};state.group.add(mesh);state.meshes.push(mesh);texture(w.src,t=>{mat.map=t;mat.color.set(0xffffff);const ratio=t.image.width/t.image.height;const long=innerWidth<=640?1.08:1.42;mesh.userData.baseScale.set(ratio>=1?long:long*ratio,ratio>=1?long/ratio:long,1);mesh.scale.copy(mesh.userData.baseScale);mat.needsUpdate=true});});
+ works.forEach((w,i)=>{const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),a=Math.PI*(3-Math.sqrt(5))*i;const pos=new THREE.Vector3(Math.cos(a)*r*radius,y*radius,Math.sin(a)*r*radius);const geo=new THREE.PlaneGeometry(1,1);const mat=new THREE.MeshBasicMaterial({color:0x242424,transparent:true,side:THREE.DoubleSide,depthWrite:false});const mesh=new THREE.Mesh(geo,mat);mesh.position.copy(pos);mesh.userData={index:i,base:pos.clone(),baseScale:new THREE.Vector3(1,1,1)};state.group.add(mesh);state.meshes.push(mesh);queueTexture(w.src,t=>{mat.map=t;mat.color.set(0xffffff);const ratio=t.image.width/t.image.height;const long=innerWidth<=640?1.08:1.42;mesh.userData.baseScale.set(ratio>=1?long:long*ratio,ratio>=1?long/ratio:long,1);mesh.scale.copy(mesh.userData.baseScale);mat.needsUpdate=true});});
 
  const el=state.renderer.domElement;el.addEventListener('pointerdown',galleryDown);window.addEventListener('pointermove',galleryMove);window.addEventListener('pointerup',galleryUp);el.addEventListener('wheel',galleryWheel,{passive:false});renderGallery();if(!reduced)gsap.fromTo('.gallery-brand',{opacity:0,y:20},{opacity:1,y:0,duration:1.05,ease:'expo.out'});}
-function renderGallery(){if(!state.gallery||!state.renderer||activeView!=='gallery')return;state.meshes.forEach(m=>m.quaternion.copy(state.group.quaternion).invert());if(!state.drag&&state.selected===null&&!reduced)state.group.rotation.y+=.00075;state.renderer.render(state.scene,state.camera);requestAnimationFrame(renderGallery)}
+let galleryLastFrame=0;
+function renderGallery(now=performance.now()){
+ if(!state.gallery||!state.renderer||activeView!=='gallery')return;
+ const elapsed=galleryLastFrame?Math.min(50,now-galleryLastFrame):1000/45;
+ if(galleryLastFrame&&elapsed<1000/45){requestAnimationFrame(renderGallery);return}
+ galleryLastFrame=now;
+ state.meshes.forEach(m=>m.quaternion.copy(state.group.quaternion).invert());
+ if(!state.drag&&state.selected===null&&!reduced)state.group.rotation.y+=.00075*(elapsed/(1000/60));
+ state.renderer.render(state.scene,state.camera);
+ requestAnimationFrame(renderGallery);
+}
 function hit(e){const rect=state.renderer.domElement.getBoundingClientRect();state.pointer.set((e.clientX/rect.width)*2-1,-(e.clientY/rect.height)*2+1);state.raycaster.setFromCamera(state.pointer,state.camera);const h=state.raycaster.intersectObjects(state.meshes,false);return h.length?h[0].object:null}
 function galleryDown(e){if(state.selected!==null&&state.overview)return;state.drag=true;state.down={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,target:hit(e)}}
 function galleryMove(e){if(state.drag&&state.down){const dx=e.clientX-state.down.lastX,dy=e.clientY-state.down.lastY;if(Math.abs(e.clientX-state.down.x)+Math.abs(e.clientY-state.down.y)>6)state.down.moved=true;state.group.rotation.y+=dx*.006;state.group.rotation.x+=dy*.005;state.down.lastX=e.clientX;state.down.lastY=e.clientY;return}const h=hit(e),c=$('cursor-hint');c.classList.toggle('show',!!h);c.style.left=(e.clientX+14)+'px';c.style.top=(e.clientY+14)+'px';if(h){const w=works[h.userData.index];$('gallery-caption').innerHTML='<strong>'+escapeHtml(w.title)+'</strong><span>'+escapeHtml(w.category)+'</span>'}}

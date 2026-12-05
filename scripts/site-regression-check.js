@@ -58,6 +58,17 @@ check('Photo manager menu and upload dialog exist',
   has('id="upload-open"') && has('id="upload-overlay"') && has('id="upload-input"'));
 check('Photo uploader styles and scripts are linked',
   has('href="upload.css"') && has('src="upload-config.js"') && has('src="upload-client.js"'));
+check('Portfolio manifest is preloaded and uses a revalidating cache request',
+  has('as="fetch" href="data/portfolio.json"') &&
+  has("fetch(manifestUrl,{cache:'no-cache'})"));
+check('External rendering CDNs are preconnected',
+  has('href="https://cdn.jsdelivr.net"') && has('href="https://cdnjs.cloudflare.com"'));
+check('WebGL render resolution is capped for high-DPI performance',
+  has('r.setPixelRatio(Math.min(devicePixelRatio||1,1.5))'));
+check('Gallery textures load with bounded concurrency',
+  has('activeTextureLoads<3') && has('queueTexture(w.src'));
+check('Gallery animation is frame-limited while preserving rotation speed',
+  has('elapsed<1000/45') && has('elapsed/(1000/60)'));
 check('Portfolio manifest is loaded before the gallery and project views render',
   has("data/portfolio.json") && has("await loadPortfolioWorks()"));
 const uploadClient = fs.readFileSync(path.join(root, 'upload-client.js'), 'utf8');
