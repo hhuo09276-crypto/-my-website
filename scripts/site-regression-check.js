@@ -98,7 +98,7 @@ check('Worker only accepts a bounded original MP4 and stores it at the fixed ass
   uploadWorker.includes('pathname === "/api/upload-intro-video"') &&
   uploadWorker.includes('MAX_INTRO_VIDEO_BYTES') &&
   uploadWorker.includes('assets/splash-intro-v05.mp4') &&
-  uploadWorker.includes('new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp"'));
+  uploadWorker.includes('new TextDecoder().decode(bytes.slice(4, 8)) !== "ftyp"'));
 check('Opening video is verified by URL and byte length after Pages deployment',
   uploadClient.includes('waitForIntroVideoPublished') &&
   uploadClient.includes('assets/splash-intro-v05.mp4') &&
