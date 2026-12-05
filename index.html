@@ -22,7 +22,7 @@
 :root{--bg:#0c0c0d;--ink:#ededeb;--mute:#8a8a88;--pill:#1c1c1e;--pill-h:#262628;--line:#232325;--warm:#c88b61;--serif:'Newsreader',Georgia,serif;--sans:'Geist',ui-sans-serif,system-ui,sans-serif;--ease:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}body{overflow:hidden}button{font:inherit;color:inherit}button:focus-visible,a:focus-visible{outline:1px solid var(--warm);outline-offset:4px}a{color:inherit;text-decoration:none}
 .view{position:fixed;inset:0;overflow:hidden;background:var(--bg);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility .35s}.view.active{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .5s ease,visibility .5s}
-#gallery{background-image:url("images/gallery-background.webp");background-size:cover;background-position:center center;background-repeat:no-repeat}
+#gallery{background-image:url("images/img_1796384795240833.png");background-size:cover;background-position:center center;background-repeat:no-repeat}
 .webgl{position:absolute;inset:0;z-index:0;contain:strict}.webgl canvas{width:100%;height:100%;display:block;touch-action:none}.view-copy{position:absolute;inset:0;z-index:2;pointer-events:none}
 .side-note{position:absolute;top:32px;font-size:11px;letter-spacing:.08em;color:var(--mute)}.side-note.left{left:34px}.side-note.right{right:34px;text-align:right}
 .gallery-brand{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-size:clamp(64px,10vw,118px);font-weight:600;letter-spacing:-.09em;white-space:nowrap}.gallery-brand b{color:var(--warm);font-weight:500}.gallery-sub{position:absolute;top:calc(46% + 78px);left:50%;transform:translateX(-50%);width:min(92vw,960px);font:italic clamp(17px,2.4vw,25px)/1.35 var(--serif);color:#b8b5af;text-align:center;white-space:normal;text-wrap:balance}
@@ -445,7 +445,7 @@ openOverview=function(index){
 };
 /* Deliver the gallery backdrop at a bounded desktop resolution as well. */
 const galleryElement=$('gallery');
-if(galleryElement)galleryElement.style.backgroundImage='url("'+getOptimizedImageUrl('images/gallery-background.webp',1920)+'")';
+if(galleryElement)galleryElement.style.backgroundImage='url("'+getOptimizedImageUrl('images/img_1796384795240833.png',1920)+'")';
 
 </script>
 </body>
