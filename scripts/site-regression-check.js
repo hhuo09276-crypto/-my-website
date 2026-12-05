@@ -72,7 +72,7 @@ check('External rendering CDNs are preconnected',
 check('Mobile WebGL keeps a sharper high-DPI render resolution',
   has("coarse?1.5:1.35") && has("antialias:!coarse"));
 check('Gallery textures load on demand near the visible hemisphere with bounded concurrency',
-  has('maxTextureLoads=matchMedia') && has('textureScanPosition.z>-1.5') && has('loadVisibleGalleryTextures(now)'));
+  has("matches?2:3") && has('textureScanPosition.z>-1.5') && has('loadVisibleGalleryTextures(now)') && has('textureRetryAt>now'));
 check('Gallery and About animation frame rates are capped for mobile performance',
   has('1000/30:1000/45') && has('elapsed/(1000/60)'));
 check('About track animation avoids repeated per-item layout measurements',
@@ -105,9 +105,11 @@ check('Opening video upload UI is available inside the authenticated media manag
 
 check('Project page becomes visible before lazy image cards are initialized',
   has("next.classList.add('active');if(name==='projects')requestAnimationFrame(()=>{if(next.classList.contains('active'))initProjects()})"));
-check('Mobile project page eagerly loads the first two images and lazily loads the rest',
+check('Mobile project page eagerly loads the first two images and uses a scroll-root observer for nearby lazy images',
   has("loading:isMobile&&index<2?'eager':'lazy'") &&
-  has("fetchPriority:isMobile&&index===0?'high':'low'"));
+  has("fetchPriority:isMobile&&index===0?'high':'low'") &&
+  has('root:scrollRoot,rootMargin:\'900px 0px\'') &&
+  has('img.loading=\'eager\'') && has('nearViewportObserver.observe(img)'));
 check('Direct #projects navigation rehydrates responsive image loading after the optimizer is installed',
   has("if(activeView==='projects')requestAnimationFrame(()=>initProjects())"));
 
@@ -153,10 +155,15 @@ check('Mobile and desktop both retain muted inline video intro playback',
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.playsInline=true') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('const playback=video.play()'));
 
-check('Optimized project images fall back to the original same-site asset on CDN failure',
-  has("img.addEventListener('error'") &&
-  has("img.removeAttribute('srcset')") &&
-  has('const original=new URL(source,document.baseURI).href'));
+check('Portfolio photos bypass the unsupported upload Worker image URL and use same-site originals',
+  !has('IMAGE_OPTIMIZER_BASE') &&
+  !has('getOptimizedImageUrl') &&
+  has('const pageUrl=new URL(source,document.baseURI).href') &&
+  has('const rawUrl=getOriginalImageUrl(source)') &&
+  has('img.addEventListener(\'error\'') &&
+  has('queueTextureOriginal(pageUrl,success'));
+check('Gallery backdrop loads from the local site asset rather than the upload Worker',
+  has("new URL('images/img_1796384795240833.png',document.baseURI).href"));
 check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.existsSync(introPath) &&
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",') &&

@@ -194,7 +194,7 @@ function rendererFor(el,alpha=true){const coarse=matchMedia('(pointer:coarse)').
 const textureLoader=new THREE.TextureLoader(),textureQueue=[];let activeTextureLoads=0;
 const textureScanPosition=new THREE.Vector3();let lastTextureScan=0;
 function pumpTextureQueue(){
- const maxTextureLoads=matchMedia('(pointer:coarse)').matches?1:2;
+ const maxTextureLoads=matchMedia('(pointer:coarse)').matches?2:3;
  while(activeTextureLoads<maxTextureLoads&&textureQueue.length){
   const task=textureQueue.shift();activeTextureLoads++;
   textureLoader.load(task.src,t=>{
@@ -210,7 +210,7 @@ function loadVisibleGalleryTextures(now){
  if(now-lastTextureScan<250)return;
  lastTextureScan=now;state.group.updateMatrixWorld(true);
  state.meshes.forEach(mesh=>{
-  if(mesh.userData.textureQueued)return;
+  if(mesh.userData.textureQueued||mesh.userData.textureRetryAt>now)return;
   mesh.getWorldPosition(textureScanPosition);
   if(textureScanPosition.z>-1.5){
    mesh.userData.textureQueued=true;
@@ -220,13 +220,13 @@ function loadVisibleGalleryTextures(now){
     const ratio=t.image.width/t.image.height,long=innerWidth<=640?1.08:1.42;
     mesh.userData.baseScale.set(ratio>=1?long:long*ratio,ratio>=1?long/ratio:long,1);
     mesh.scale.copy(mesh.userData.baseScale);mesh.material.needsUpdate=true;
-   },()=>{mesh.userData.textureQueued=false;});
+   },()=>{mesh.userData.textureQueued=false;mesh.userData.textureRetryAt=now+5000;});
   }
  });
 }
 function initGallery(){if(state.gallery)return;state.gallery=true;state.renderer=rendererFor($('gallery-scene'),true);state.scene=new THREE.Scene();state.camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,100);state.camera.position.z=10;state.group=new THREE.Group();state.scene.add(state.group);
  const radius=innerWidth<=640?3.15:4.45,n=works.length;
- works.forEach((w,i)=>{const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),a=Math.PI*(3-Math.sqrt(5))*i;const pos=new THREE.Vector3(Math.cos(a)*r*radius,y*radius,Math.sin(a)*r*radius);const geo=new THREE.PlaneGeometry(1,1);const mat=new THREE.MeshBasicMaterial({color:0x242424,transparent:true,side:THREE.DoubleSide,depthWrite:false});const mesh=new THREE.Mesh(geo,mat);mesh.position.copy(pos);mesh.userData={index:i,base:pos.clone(),baseScale:new THREE.Vector3(1,1,1),src:w.src,textureQueued:false};state.group.add(mesh);state.meshes.push(mesh);});
+ works.forEach((w,i)=>{const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),a=Math.PI*(3-Math.sqrt(5))*i;const pos=new THREE.Vector3(Math.cos(a)*r*radius,y*radius,Math.sin(a)*r*radius);const geo=new THREE.PlaneGeometry(1,1);const mat=new THREE.MeshBasicMaterial({color:0x242424,transparent:true,side:THREE.DoubleSide,depthWrite:false});const mesh=new THREE.Mesh(geo,mat);mesh.position.copy(pos);mesh.userData={index:i,base:pos.clone(),baseScale:new THREE.Vector3(1,1,1),src:w.src,textureQueued:false,textureRetryAt:0};state.group.add(mesh);state.meshes.push(mesh);});
 
  const el=state.renderer.domElement;el.addEventListener('pointerdown',galleryDown);window.addEventListener('pointermove',galleryMove);window.addEventListener('pointerup',galleryUp);el.addEventListener('wheel',galleryWheel,{passive:false});renderGallery();if(!reduced)gsap.fromTo('.gallery-brand',{opacity:0,y:20},{opacity:1,y:0,duration:1.05,ease:'expo.out'});}
 let galleryLastFrame=0;
@@ -396,47 +396,52 @@ document.querySelectorAll('[data-view]').forEach(el=>el.addEventListener('click'
 if(location.hash==='#projects')switchView('projects',false);else if(location.hash==='#about')switchView('about',false);else{activeView='gallery';initGallery();}$('dock').classList.add('ready');
 
 /* === Incremental image performance layer (original image paths and portfolio data stay unchanged) === */
-const IMAGE_OPTIMIZER_BASE='https://yang-photo-upload.hhuo09276.workers.dev';
 const IMAGE_SOURCE_BASE='https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/';
 function getOriginalImageUrl(source){
  const value=String(source||'').trim();let path=value;
- if(value.startsWith('http://')||value.startsWith('https://')){const marker='/images/';const index=value.indexOf(marker);if(index<0)return value;path=value.slice(index+1);}
+ if(value.startsWith('http://')||value.startsWith('https://')){
+  const marker='/images/';const index=value.indexOf(marker);
+  if(index<0)return value;
+  path=value.slice(index+1);
+ }
  while(path.startsWith('/'))path=path.slice(1);
  if(!path.startsWith('images/')||path.split('/').some(part=>!part||part==='.'||part==='..'))return value;
  return IMAGE_SOURCE_BASE+path.split('/').map(encodeURIComponent).join('/');
 }
-function getOptimizedImageUrl(source,width=1200){
- const original=getOriginalImageUrl(source);if(original===source)return source;
- const allowedWidths=[320,480,640,768,960,1200,1600,1920];
- const safeWidth=allowedWidths.includes(Number(width))?Number(width):1200;
- return IMAGE_OPTIMIZER_BASE+'/cdn-cgi/image/format=auto,width='+safeWidth+',quality=84,fit=scale-down/'+original;
-}
+/* The upload Worker is an API endpoint, not a Cloudflare Image Resizing endpoint.
+   Load the GitHub Pages asset directly, then retry once from raw.githubusercontent.com. */
 function applyResponsiveImage(img,source,options={}){
  if(!img||!source)return;
- const originalUrl=new URL(source,document.baseURI).href;
- let usedOriginalFallback=false;
+ const pageUrl=new URL(source,document.baseURI).href;
+ const rawUrl=getOriginalImageUrl(source);
+ let fallbackUsed=false;
+ img.removeAttribute('srcset');img.removeAttribute('sizes');
  img.addEventListener('error',()=>{
-  if(usedOriginalFallback)return;
-  usedOriginalFallback=true;
-  img.removeAttribute('srcset');img.removeAttribute('sizes');
-  img.src=originalUrl;
+  if(fallbackUsed||rawUrl===pageUrl)return;
+  fallbackUsed=true;
+  img.src=rawUrl;
   const stack=img.closest('.project-stack');
-  if(stack)stack.style.setProperty('--stack-photo','url("'+originalUrl+'")');
+  if(stack)stack.style.setProperty('--stack-photo','url("'+rawUrl+'")');
  },{once:true});
- const widths=options.widths||[480,768,1200,1600];
- img.srcset=widths.map(width=>getOptimizedImageUrl(source,width)+' '+width+'w').join(', ');
- img.sizes=options.sizes||'(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 32vw';
- img.src=getOptimizedImageUrl(source,options.fallbackWidth||1200);
- img.width=1600;img.height=1200;img.loading=options.loading||'lazy';img.decoding='async';img.fetchPriority=options.fetchPriority||'low';
+ img.addEventListener('load',()=>{
+  if(img.naturalWidth>0)img.dataset.imageLoaded='true';
+ });
+ img.src=pageUrl;
+ img.width=1600;img.height=1200;
+ img.loading=options.loading||'lazy';
+ img.decoding='async';
+ img.fetchPriority=options.fetchPriority||'low';
  if(options.reserveFrame){img.style.width='100%';img.style.height='100%';img.style.objectFit='contain';}
 }
-/* Keep the existing 3D texture queue and concurrency controls; only cap source dimensions. */
+/* Load same-origin textures first; use raw GitHub as one fallback, without the unsupported Worker image URL. */
 const queueTextureOriginal=queueTexture;
 queueTexture=function(source,success,failure){
- const optimized=getOptimizedImageUrl(source,1200);
- const original=new URL(source,document.baseURI).href;
- if(optimized===original)return queueTextureOriginal(optimized,success,failure);
- return queueTextureOriginal(optimized,success,()=>queueTextureOriginal(original,success,failure));
+ const pageUrl=new URL(source,document.baseURI).href;
+ const rawUrl=getOriginalImageUrl(source);
+ return queueTextureOriginal(pageUrl,success,()=>{
+  if(rawUrl!==pageUrl)return queueTextureOriginal(rawUrl,success,failure);
+  if(failure)failure();
+ });
 };
 /* Add responsive variants after the original project cards and click handlers are created. */
 const initProjectsOriginal=initProjects;
@@ -444,6 +449,15 @@ initProjects=function(){
  initProjectsOriginal();
  const grid=$('project-grid');if(!grid)return;
  const isMobile=matchMedia('(max-width:640px)').matches;
+ const scrollRoot=$('project-scroll');
+ const nearViewportObserver='IntersectionObserver' in window
+  ? new IntersectionObserver(entries=>entries.forEach(entry=>{
+     if(!entry.isIntersecting)return;
+     const img=entry.target;
+     img.loading='eager';
+     nearViewportObserver.unobserve(img);
+    }),{root:scrollRoot,rootMargin:'900px 0px'})
+  : null;
  grid.querySelectorAll('.project-card').forEach((card,index)=>{
   const img=card.querySelector('.project-media img');if(!img||img.dataset.imageOptimized==='true')return;
   const original=img.getAttribute('src');const stack=card.querySelector('.project-stack');
@@ -454,6 +468,7 @@ initProjects=function(){
   }
   applyResponsiveImage(img,original,{loading:isMobile&&index<2?'eager':'lazy',fetchPriority:isMobile&&index===0?'high':'low',reserveFrame:true});
   if(stack)stack.style.setProperty('--stack-photo','url("'+img.src+'")');
+  if(nearViewportObserver&&!(isMobile&&index<2))nearViewportObserver.observe(img);
   img.dataset.imageOptimized='true';
  });
 };
@@ -468,7 +483,7 @@ openOverview=function(index){
 if(activeView==='projects')requestAnimationFrame(()=>initProjects());
 /* Deliver the gallery backdrop at a bounded desktop resolution as well. */
 const galleryElement=$('gallery');
-if(galleryElement)galleryElement.style.backgroundImage='url("'+getOptimizedImageUrl('images/img_1796384795240833.png',1920)+'")';
+if(galleryElement)galleryElement.style.backgroundImage='url("'+new URL('images/img_1796384795240833.png',document.baseURI).href+'")';
 
 </script>
 </body>
