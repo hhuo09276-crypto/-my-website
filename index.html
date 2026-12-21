@@ -245,21 +245,7 @@ function pumpTextureQueue(){
   });
  }
 }
-function queueTexture(src,success,failure){
- const optimizedUrl=getPreferredImageUrl(src,1600);
- const originalUrl=new URL(src,document.baseURI).href;
- const rawUrl=getOriginalImageUrl(src);
- const retry=(url,onFailure)=>textureQueue.push({src:url,success,failure:onFailure});
- retry(optimizedUrl,()=>{
-  if(optimizedUrl!==originalUrl){retry(originalUrl,()=>{
-   if(rawUrl!==originalUrl)retry(rawUrl,failure);else failure?.();
-   pumpTextureQueue();
-  });pumpTextureQueue();return}
-  if(rawUrl!==originalUrl)retry(rawUrl,failure);else failure?.();
-  pumpTextureQueue();
- });
- pumpTextureQueue();
-}
+function queueTexture(src,success,failure){textureQueue.push({src,success,failure});pumpTextureQueue()}
 function loadVisibleGalleryTextures(now){
  if(now-lastTextureScan<250)return;
  lastTextureScan=now;state.group.updateMatrixWorld(true);
@@ -496,6 +482,23 @@ function applyResponsiveImage(img,source,options={}){
  img.addEventListener('load',()=>{if(img.naturalWidth>0)img.dataset.imageLoaded='true'});
  img.src=originalUrl;
 }
+const queueTextureOriginal=queueTexture;
+queueTexture=function(source,success,failure){
+ const optimizedUrl=getPreferredImageUrl(source,1600);
+ const pageUrl=new URL(source,document.baseURI).href;
+ const rawUrl=getOriginalImageUrl(source);
+ queueTextureOriginal(optimizedUrl,success,()=>{
+  if(optimizedUrl!==pageUrl){
+   queueTextureOriginal(pageUrl,success,()=>{
+    if(rawUrl!==pageUrl)queueTextureOriginal(rawUrl,success,failure);
+    else failure?.();
+   });
+   return;
+  }
+  if(rawUrl!==pageUrl)queueTextureOriginal(rawUrl,success,failure);
+  else failure?.();
+ });
+};
 const initProjectsOriginal=initProjects;
 initProjects=function(){
  initProjectsOriginal();
@@ -513,8 +516,8 @@ initProjects=function(){
   const original=img.getAttribute('src');
   const stack=card.querySelector('.project-stack');
   applyResponsiveImage(img,original,{
-   loading:index<(isMobile?2:3)?'eager':'lazy',
-   fetchPriority:index===0?'high':'low',
+   loading:isMobile&&index<2?'eager':isMobile?'lazy':index<3?'eager':'lazy',
+   fetchPriority:isMobile&&index===0?'high':'low',
    reserveFrame:true,
    sizes:'(max-width: 640px) 96vw, (max-width: 1024px) 48vw, 33vw'
   });
