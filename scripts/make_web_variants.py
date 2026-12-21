@@ -13,6 +13,12 @@ except ImportError:
 
 Image.MAX_IMAGE_PIXELS = 500_000_000
 EXTS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
+try:
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+    EXTS.update({".heic", ".heif"})
+except ImportError:
+    pass
 WEBP_MAX_SIDE = 16383
 GPS_IFD = 0x8825
 
