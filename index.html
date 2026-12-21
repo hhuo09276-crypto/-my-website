@@ -504,6 +504,7 @@ initProjects=function(){
  initProjectsOriginal();
  const grid=$('project-grid');if(!grid)return;
  const isMobile=matchMedia('(max-width:640px)').matches;
+ const mobileImageOptions={loading:isMobile&&index<2?'eager':'lazy'};
  const scrollRoot=$('project-scroll');
  const nearViewportObserver='IntersectionObserver' in window
   ?new IntersectionObserver(entries=>entries.forEach(entry=>{
@@ -515,8 +516,9 @@ initProjects=function(){
   const img=card.querySelector('.project-media img');if(!img||img.dataset.imageOptimized==='true')return;
   const original=img.getAttribute('src');
   const stack=card.querySelector('.project-stack');
+  const loading=isMobile?mobileImageOptions.loading:index<3?'eager':'lazy';
   applyResponsiveImage(img,original,{
-   loading:isMobile&&index<2?'eager':isMobile?'lazy':index<3?'eager':'lazy',
+   loading,
    fetchPriority:isMobile&&index===0?'high':'low',
    reserveFrame:true,
    sizes:'(max-width: 640px) 96vw, (max-width: 1024px) 48vw, 33vw'
