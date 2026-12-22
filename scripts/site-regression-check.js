@@ -105,19 +105,16 @@ check('Opening video upload UI is available inside the authenticated media manag
 
 check('Project page becomes visible before lazy image cards are initialized',
   has("next.classList.add('active');if(name==='projects')requestAnimationFrame(()=>{if(next.classList.contains('active'))initProjects()})"));
-check('Project cards use responsive WebP sources, prioritize visible images and defer distant images',
-  has("loading:isMobile&&index<2?'eager':index<3?'eager':'lazy'") &&
-  has("fetchPriority:index===0?'high':'low'") &&
-  has('root:scrollRoot,rootMargin:\'700px 0px\'') &&
-  has('img.loading=\'eager\'') && has('nearViewportObserver.observe(img)') &&
-  has('sourceNode.srcset') && has('getImageVariants(source)'));
+check('Mobile project page eagerly loads the first two images and uses a scroll-root observer for nearby lazy images',
+  has("loading:isMobile&&index<2?'eager':'lazy'") &&
+  has("fetchPriority:isMobile&&index===0?'high':'low'") &&
+  has('root:scrollRoot,rootMargin:\'900px 0px\'') &&
+  has('img.loading=\'eager\'') && has('nearViewportObserver.observe(img)'));
 check('Direct #projects navigation rehydrates responsive image loading after the optimizer is installed',
   has("if(activeView==='projects')requestAnimationFrame(()=>initProjects())"));
 
-check('Project cards defer image URLs until the responsive loader assigns them safely',
-  has('image.dataset.imageSource=w.src') && has("image.loading='lazy'") &&
-  has('img.src=getPreferredImageUrl(source,options.fallbackWidth||800)') &&
-  has("img.loading=options.loading||'lazy'") && !has('c.innerHTML'));
+check('Project cards build manifest content with safe DOM properties, not HTML interpolation',
+  has('image.src=imageUrl') && has('stack.style.setProperty') && !has('c.innerHTML'));
 check('Worker only accepts a bounded original MP4 and stores it at the fixed assets path',
   uploadWorker.includes('pathname === "/api/upload-intro-video"') &&
   uploadWorker.includes('MAX_INTRO_VIDEO_BYTES') &&
@@ -135,51 +132,38 @@ check('Worker persists portfolio entries in the repository manifest',
 const introPath = path.join(root, 'intro.js');
 const introCssPath = path.join(root, 'intro.css');
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
-check('Opening intro uses the original auto-preload MP4 and cache-busted inline playback',
+check('Opening intro uses cache-busted assets with muted inline mobile playback',
   has('href="intro.css?v=20261205-2"') &&
-  has('src="intro.js?v=20261222-desktopfix1"') &&
-  has('preload="auto"') && has('autoplay muted playsinline') &&
+  has('src="intro.js?v=20261205-5"') &&
+  has('preload="none"') && has('autoplay muted playsinline') &&
   has('webkit-playsinline="true"'));
 
-check('Gallery background preserves the selected original artwork and serves a generated WebP variant',
-  has("const galleryBackgroundSource='images/img_1796384795240833.png'") &&
-  has("getPreferredImageUrl(galleryBackgroundSource,targetWidth)") &&
-  fs.existsSync(path.join(root, 'images', 'img_1796384795240833.png')) &&
-  fs.existsSync(path.join(root, 'images-web', 'img_1796384795240833-1600.webp')) &&
-  fs.existsSync(path.join(root, 'images-web', 'img_1796384795240833-2560.webp')));
-check('Project photo stacks reuse the successfully loaded card image instead of eagerly requesting originals',
-  has("stack.style.cssText='--stack-photo:none'") &&
+check('Gallery background keeps the selected original butterfly film artwork',
+  has('#gallery{background-image:url("images/img_1796384795240833.png");') &&
+  fs.existsSync(path.join(root, 'images', 'img_1796384795240833.png')));
+check('Project photo stacks reuse the card image instead of requesting two extra photos',
+  has("stack.style.cssText='--stack-photo:url") &&
   has("['back','mid'].forEach(layerName=>") &&
   has("layer.className='project-stack-layer stack-'+layerName") &&
-  has("const loadedUrl=img.currentSrc||img.src") &&
-  has("stack.style.setProperty('--stack-photo','url(\"'+loadedUrl+'\")')"));
+  has("stack.style.setProperty('--stack-photo','url(\"'+img.src+'\")')"));
 check('Project cards do not apply blur filters over the photograph',
   has('backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent'));
-check('Desktop and mobile both retain the original inline video without a metadata preload override',
+check('Mobile and desktop both retain muted inline video intro playback',
   !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('mobileLightMode') &&
   !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.removeAttribute("src")') &&
-  !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.preload="metadata"') &&
-  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('site:intro-complete') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.preload="metadata"') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.playsInline=true') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('const playback=video.play()'));
 
-check('Portfolio photos and 3D textures use generated WebP copies with original-image fallbacks',
+check('Portfolio photos bypass the unsupported upload Worker image URL and use same-site originals',
   !has('IMAGE_OPTIMIZER_BASE') &&
   !has('getOptimizedImageUrl') &&
   has('const pageUrl=new URL(source,document.baseURI).href') &&
   has('const rawUrl=getOriginalImageUrl(source)') &&
-  has('sourceNode.srcset') &&
-  has('getPreferredImageUrl(source,1600)') &&
-  has('queueTextureOriginal(optimizedUrl,success') &&
-  has('queueTextureOriginal(pageUrl,success') &&
   has('img.addEventListener(\'error\'') &&
-  has("img.loading=options.loading||'lazy'"));
-check('Image variant manifest is loaded before gallery rendering and falls back safely when unavailable',
-  has("new URL('images-web/manifest.json',document.baseURI)") &&
-  has("await loadImageVariantManifest()") &&
-  has("if(!variants.length)return new URL(source,document.baseURI).href") &&
-  has("else if(activeView==='about')initAbout()") &&
-  has("if(activeView==='gallery')initGallery()"));
+  has('queueTextureOriginal(pageUrl,success'));
+check('Gallery backdrop loads from the local site asset rather than the upload Worker',
+  has("new URL('images/img_1796384795240833.png',document.baseURI).href"));
 check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.existsSync(introPath) &&
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",') &&
