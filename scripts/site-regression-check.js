@@ -105,16 +105,19 @@ check('Opening video upload UI is available inside the authenticated media manag
 
 check('Project page becomes visible before lazy image cards are initialized',
   has("next.classList.add('active');if(name==='projects')requestAnimationFrame(()=>{if(next.classList.contains('active'))initProjects()})"));
-check('Mobile project page eagerly loads the first two images and uses a scroll-root observer for nearby lazy images',
-  has("loading:isMobile&&index<2?'eager':'lazy'") &&
-  has("fetchPriority:isMobile&&index===0?'high':'low'") &&
+check('Desktop first row and mobile first two project photos are eager; nearby images use the real scroll root',
+  has("const eagerCount=isMobile?2:3") &&
+  has("loading:index<eagerCount?'eager':'lazy'") &&
+  has("fetchPriority:index===0?'high':'low'") &&
   has('root:scrollRoot,rootMargin:\'900px 0px\'') &&
   has('img.loading=\'eager\'') && has('nearViewportObserver.observe(img)'));
 check('Direct #projects navigation rehydrates responsive image loading after the optimizer is installed',
   has("if(activeView==='projects')requestAnimationFrame(()=>initProjects())"));
 
-check('Project cards build manifest content with safe DOM properties, not HTML interpolation',
-  has('image.src=imageUrl') && has('stack.style.setProperty') && !has('c.innerHTML'));
+check('Project cards defer original image requests until responsive WebP sources are selected',
+  has('image.dataset.originalSrc=imageUrl') &&
+  has("stack.style.cssText='--stack-photo:none'") &&
+  !has('image.src=imageUrl') && !has('c.innerHTML'));
 check('Worker only accepts a bounded original MP4 and stores it at the fixed assets path',
   uploadWorker.includes('pathname === "/api/upload-intro-video"') &&
   uploadWorker.includes('MAX_INTRO_VIDEO_BYTES') &&
@@ -129,17 +132,41 @@ check('Worker persists portfolio entries in the repository manifest',
   fs.existsSync(path.join(root, 'data', 'portfolio.json')));
 
 
+const variantManifestPath = path.join(root, 'images-web', 'manifest.json');
+const variantManifest = fs.existsSync(variantManifestPath) ? JSON.parse(fs.readFileSync(variantManifestPath, 'utf8')) : {};
+const allVariantsPresent = Object.values(variantManifest).every(record =>
+  Array.isArray(record.variants) && record.variants.every(variant =>
+    fs.existsSync(path.join(root, 'images-web', variant.file))));
+check('Responsive image manifest exists and every generated WebP file is present',
+  Object.keys(variantManifest).length >= 10 && allVariantsPresent);
+check('The intro transcode workflow preserves AAC audio and creates fast-start H.264 Level 4.1',
+  fs.readFileSync(path.join(root, '.github', 'workflows', 'optimize-intro-video.yml'), 'utf8').includes('-map 0:a?') &&
+  fs.readFileSync(path.join(root, '.github', 'workflows', 'optimize-intro-video.yml'), 'utf8').includes('-c:a aac') &&
+  fs.readFileSync(path.join(root, '.github', 'workflows', 'optimize-intro-video.yml'), 'utf8').includes('-level 4.1') &&
+  fs.readFileSync(path.join(root, '.github', 'workflows', 'optimize-intro-video.yml'), 'utf8').includes('-movflags +faststart'));
+check('If the intro controller script fails to load, the main-page gate is released',
+  has('window.__siteIntroCompleted=true') &&
+  has("window.addEventListener('site:intro-complete',resolve,{once:true})"));
+
 const introPath = path.join(root, 'intro.js');
 const introCssPath = path.join(root, 'intro.css');
+if (fs.existsSync(introPath)) {
+  const introSyntax = spawnSync(process.execPath, ['--check', introPath], { encoding: 'utf8' });
+  check('External intro controller JavaScript syntax', introSyntax.status === 0, introSyntax.stderr.trim());
+}
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
-check('Opening intro uses cache-busted assets with muted inline mobile playback',
-  has('href="intro.css?v=20261205-2"') &&
-  has('src="intro.js?v=20261205-5"') &&
-  has('preload="none"') && has('autoplay muted playsinline') &&
+check('Opening intro uses cache-busted scripts and 1080p-first MP4 with original 4K fallback',
+  has('href="intro.css?v=20261222-mediafix1"') &&
+  has('src="intro.js?v=20261222-mediafix1"') &&
+  has('preload="auto"') && has('autoplay muted playsinline') &&
+  has('src="assets/splash-intro-1080p.mp4"') &&
+  has('src="assets/splash-intro-v05.mp4"') &&
   has('webkit-playsinline="true"'));
 
-check('Gallery background keeps the selected original butterfly film artwork',
-  has('#gallery{background-image:url("images/img_1796384795240833.png");') &&
+check('Gallery background uses a lightweight display variant while keeping the original butterfly artwork',
+  has('#gallery{background-image:url("images-web/img_1796384795240833-2560.webp");') &&
+  has('images-web/img_1796384795240833-2560.webp') &&
+  fs.existsSync(path.join(root, 'images-web', 'img_1796384795240833-2560.webp')) &&
   fs.existsSync(path.join(root, 'images', 'img_1796384795240833.png')));
 check('Project photo stacks reuse the card image instead of requesting two extra photos',
   has("stack.style.cssText='--stack-photo:url") &&
@@ -148,22 +175,25 @@ check('Project photo stacks reuse the card image instead of requesting two extra
   has("stack.style.setProperty('--stack-photo','url(\"'+img.src+'\")')"));
 check('Project cards do not apply blur filters over the photograph',
   has('backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent'));
-check('Mobile and desktop both retain muted inline video intro playback',
+check('Mobile and desktop retain muted inline playback and release the main-page startup gate',
   !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('mobileLightMode') &&
-  !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.removeAttribute("src")') &&
-  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.preload="metadata"') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.playsInline=true') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.autoplay=true') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('window.__siteIntroCompleted=true') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.addEventListener("waiting"') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('const playback=video.play()'));
 
-check('Portfolio photos bypass the unsupported upload Worker image URL and use same-site originals',
-  !has('IMAGE_OPTIMIZER_BASE') &&
-  !has('getOptimizedImageUrl') &&
-  has('const pageUrl=new URL(source,document.baseURI).href') &&
+check('3D gallery textures and project photos use generated WebP variants with original-source fallbacks',
+  has('images-web/manifest.json') &&
+  has('getImageVariantEntries(source,manifest)') &&
+  has("img.srcset=variants.map(item=>new URL('images-web/'+item.file") &&
+  has("img.dataset.usingVariant='true'") &&
+  has('img.src=pageUrl') &&
   has('const rawUrl=getOriginalImageUrl(source)') &&
-  has('img.addEventListener(\'error\'') &&
-  has('queueTextureOriginal(pageUrl,success'));
-check('Gallery backdrop loads from the local site asset rather than the upload Worker',
-  has("new URL('images/img_1796384795240833.png',document.baseURI).href"));
+  has('textureQueue.push({src:unique[index],success,failure:()=>tryCandidate(index+1)}'));
+check('Gallery backdrop no longer requests the 25 MB original PNG during the intro',
+  has("new URL('images-web/img_1796384795240833-2560.webp',document.baseURI).href") &&
+  !has('cdn-cgi/image/format=auto,width=1200'));
 check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.existsSync(introPath) &&
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",') &&
@@ -171,12 +201,15 @@ check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("stalled",') &&
   fs.readFileSync(introPath, 'utf8').includes('scheduleEndFallback(12000)'));
 check('Video intro and user-uploaded ENTER image are connected',
+  has('src="assets/splash-intro-1080p.mp4"') &&
   has('src="assets/splash-intro-v05.mp4"') &&
   has('src="images/20261205133547319-lztucoy-20261205-211826.png"') &&
   has('id="splash-intro-image-screen"') &&
   has('id="splash-intro-enter"') &&
   fs.existsSync(introVideoPath) &&
+  fs.existsSync(path.join(root, 'assets', 'splash-intro-1080p.mp4')) &&
   fs.statSync(introVideoPath).size > 0 &&
+  fs.statSync(path.join(root, 'assets', 'splash-intro-1080p.mp4')).size > 0 &&
   fs.existsSync(path.join(root, 'images', '20261205133547319-lztucoy-20261205-211826.png')));
 check('Image ENTER hotspot is positioned independently over the original artwork',
   fs.existsSync(introCssPath) &&

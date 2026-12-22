@@ -26,12 +26,15 @@ jobs:
       - name: Create web playback version
         run: |
           ffmpeg -y -i assets/splash-intro-v05.mp4 \
-            -map 0:v:0 -an \
+            -map 0:v:0 -map 0:a? \
             -vf "scale='min(1920,iw)':-2:flags=lanczos,format=yuv420p" \
-            -c:v libx264 -preset medium -crf 20 \
-            -profile:v high -level 4.1 -movflags +faststart \
+            -c:v libx264 -preset medium -crf 21 \
+            -profile:v high -level 4.1 -pix_fmt yuv420p \
+            -c:a aac -b:a 128k -ac 2 -ar 44100 \
+            -movflags +faststart \
             assets/splash-intro-1080p.mp4
-          ffprobe -v error -show_entries format=duration,size -show_entries stream=width,height,codec_name,avg_frame_rate,pix_fmt -of default=noprint_wrappers=1 assets/splash-intro-1080p.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=width,height,codec_name,profile,level,avg_frame_rate,pix_fmt -of default=noprint_wrappers=1 assets/splash-intro-1080p.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 assets/splash-intro-1080p.mp4 | grep -qx aac
       - name: Commit optimized playback file
         run: |
           git config user.name "github-actions[bot]"
