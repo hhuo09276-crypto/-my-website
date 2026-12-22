@@ -99,9 +99,7 @@
     return;
   }
 
-  // Metadata preload avoids an eager full-file download; play() fetches the video as needed.
-  video.preload="metadata";
-  video.load();
+  // Match the original smooth desktop intro: keep the HTML preload="auto" setting.
   scheduleEndFallback(12000);
   const playback=video.play();
   if(playback&&typeof playback.catch==="function"){
