@@ -192,9 +192,10 @@ check('3D gallery textures and project photos use generated WebP variants with o
   has('img.src=pageUrl') &&
   has('const rawUrl=getOriginalImageUrl(source)') &&
   has('textureQueue.push({src:unique[index],success,failure:()=>tryCandidate(index+1)}'));
-check('Gallery backdrop no longer requests the 25 MB original PNG during the intro',
-  has("new URL('images-web/img_1796384795240833-2560.webp',document.baseURI).href") &&
-  !has('cdn-cgi/image/format=auto,width=1200'));
+check('Gallery backdrop uses the local 2560px WebP derivative and avoids the upload Worker image route',
+  has('#gallery{background-image:url("images-web/img_1796384795240833-2560.webp");') &&
+  has('images-web/img_1796384795240833-2560.webp') &&
+  !has('yang-photo-upload.hhuo09276.workers.dev/cdn-cgi/image/'));
 check('Video end transition has ended, timeupdate, and stalled fallbacks',
   fs.existsSync(introPath) &&
   fs.readFileSync(introPath, 'utf8').includes('video.addEventListener("ended",') &&
