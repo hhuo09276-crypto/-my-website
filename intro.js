@@ -32,6 +32,7 @@
     if(fallbackTimer)window.clearTimeout(fallbackTimer);
     video.pause();
     // Release the intro gate; only now may the 3D gallery load and render.
+    window.__siteIntroCompleted=true;
     window.dispatchEvent(new Event("site:intro-complete"));
     splash.classList.add("is-leaving");
     window.setTimeout(()=>splash.remove(),900);
@@ -62,6 +63,7 @@
   video.addEventListener("playing",()=>scheduleEndFallback(expectedDurationMs()));
   video.addEventListener("error",()=>showImage("视频暂时无法播放，点击图片进入影集"));
   video.addEventListener("stalled",()=>scheduleEndFallback(8000));
+  video.addEventListener("waiting",()=>scheduleEndFallback(10000));
 
   video.addEventListener("click",async()=>{
     if(imageShown||leaving||!video.paused)return;

@@ -15,14 +15,14 @@
 <link rel="preconnect" href="https://yang-photo-upload.hhuo09276.workers.dev" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap"></noscript>
-<link rel="preload" as="image" href="https://yang-photo-upload.hhuo09276.workers.dev/cdn-cgi/image/format=auto,width=1200,quality=84,fit=scale-down/https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/images/oriental-pearl-close.webp" fetchpriority="high">
+<link rel="preload" as="image" href="images-web/oriental-pearl-close-1600.webp" fetchpriority="high">
 <link rel="preload" as="fetch" href="data/portfolio.json" crossorigin="anonymous">
 <style>
 
 :root{--bg:#0c0c0d;--ink:#ededeb;--mute:#8a8a88;--pill:#1c1c1e;--pill-h:#262628;--line:#232325;--warm:#c88b61;--serif:'Newsreader',Georgia,serif;--sans:'Geist',ui-sans-serif,system-ui,sans-serif;--ease:cubic-bezier(.16,1,.3,1)}
 *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}body{overflow:hidden}button{font:inherit;color:inherit}button:focus-visible,a:focus-visible{outline:1px solid var(--warm);outline-offset:4px}a{color:inherit;text-decoration:none}
 .view{position:fixed;inset:0;overflow:hidden;background:var(--bg);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility .35s}.view.active{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .5s ease,visibility .5s}
-#gallery{background-image:url("images/img_1796384795240833.png");background-size:cover;background-position:center center;background-repeat:no-repeat}
+#gallery{background-image:url("images-web/img_1796384795240833-2560.webp");background-size:cover;background-position:center center;background-repeat:no-repeat}
 .webgl{position:absolute;inset:0;z-index:0;contain:strict}.webgl canvas{width:100%;height:100%;display:block;touch-action:none}.view-copy{position:absolute;inset:0;z-index:2;pointer-events:none}
 .side-note{position:absolute;top:32px;font-size:11px;letter-spacing:.08em;color:var(--mute)}.side-note.left{left:34px}.side-note.right{right:34px;text-align:right}
 .gallery-brand{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-size:clamp(64px,10vw,118px);font-weight:600;letter-spacing:-.09em;white-space:nowrap}.gallery-brand b{color:var(--warm);font-weight:500}.gallery-sub{position:absolute;top:calc(46% + 78px);left:50%;transform:translateX(-50%);width:min(92vw,960px);font:italic clamp(17px,2.4vw,25px)/1.35 var(--serif);color:#b8b5af;text-align:center;white-space:normal;text-wrap:balance}
@@ -57,12 +57,15 @@
 .project-media picture img{display:block;width:100%;height:100%;object-fit:contain}
 </style>
 <link rel="stylesheet" href="upload.css">
-<link rel="stylesheet" href="intro.css?v=20261205-2">
+<link rel="stylesheet" href="intro.css?v=20261222-mediafix1">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="splash-intro" role="dialog" aria-modal="true" aria-label="网站开场动画">
- <video id="splash-intro-video" src="assets/splash-intro-v05.mp4" autoplay muted playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-player-fullscreen="false" preload="auto" fetchpriority="high" disablepictureinpicture></video>
+ <video id="splash-intro-video" autoplay muted playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-player-fullscreen="false" preload="auto" fetchpriority="high" disablepictureinpicture>
+  <source src="assets/splash-intro-1080p.mp4" type="video/mp4">
+  <source src="assets/splash-intro-v05.mp4" type="video/mp4">
+ </video>
  <div class="splash-intro-top">
   <div class="splash-intro-brand">YANG. <span>PHOTOGRAPHY · VISUAL ARCHIVE</span></div>
   <div class="splash-intro-actions">
@@ -139,11 +142,35 @@
 <script src="upload-config.js"></script>
 <script src="upload-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="intro.js?v=20261222-desktopfix1"></script>
+<script src="intro.js?v=20261222-mediafix1" onerror="window.__siteIntroCompleted=true;document.getElementById('splash-intro')?.remove();window.dispatchEvent(new Event('site:intro-complete'))"></script>
 <script type="module">
 // Do not initialize the 3D gallery while the full-screen intro is playing.
-if(document.getElementById('splash-intro')){
+if(document.getElementById('splash-intro')&&!window.__siteIntroCompleted){
  await new Promise(resolve=>window.addEventListener('site:intro-complete',resolve,{once:true}));
+}
+const imageVariantManifestPromise=fetch(new URL('images-web/manifest.json',document.baseURI),{cache:'force-cache'})
+ .then(response=>response.ok?response.json():{})
+ .catch(()=>({}));
+const IMAGE_SOURCE_BASE='https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/';
+function getSiteImagePath(source){
+ const value=String(source||'').trim();
+ try{
+  const url=new URL(value,document.baseURI);
+  const marker='/images/';
+  const index=url.pathname.lastIndexOf(marker);
+  if(index>=0)return url.pathname.slice(index+1).split('/').map(part=>decodeURIComponent(part)).join('/');
+ }catch(_){}
+ return value.startsWith('images/')?value:'';
+}
+function getImageVariantEntries(source,manifest){
+ const path=getSiteImagePath(source);
+ if(!path.startsWith('images/'))return [];
+ const record=manifest?.[path.slice(7)];
+ return Array.isArray(record?.variants)?record.variants.slice().sort((a,b)=>a.width-b.width):[];
+}
+function getOriginalImageUrl(source){
+ const path=getSiteImagePath(source);
+ return path?IMAGE_SOURCE_BASE+path.split('/').map(encodeURIComponent).join('/'):new URL(source,document.baseURI).href;
 }
 const THREE=await import('three');
 const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
@@ -209,7 +236,28 @@ function pumpTextureQueue(){
   });
  }
 }
-function queueTexture(src,success,failure){textureQueue.push({src,success,failure});pumpTextureQueue()}
+function queueTexture(src,success,failure){
+ const pageUrl=new URL(src,document.baseURI).href;
+ imageVariantManifestPromise.then(manifest=>{
+  const variants=getImageVariantEntries(src,manifest);
+  const target=matchMedia('(pointer:coarse)').matches?800:1600;
+  const selected=variants.find(item=>item.width>=target)||variants[variants.length-1];
+  const candidates=[];
+  if(selected)candidates.push(new URL('images-web/'+selected.file,document.baseURI).href);
+  candidates.push(pageUrl);
+  const rawUrl=getOriginalImageUrl(src);
+  if(rawUrl!==pageUrl)candidates.push(rawUrl);
+  const unique=[...new Set(candidates)];
+  const tryCandidate=index=>{
+   if(index>=unique.length){failure?.();return;}
+   textureQueue.push({src:unique[index],success,failure:()=>tryCandidate(index+1)});
+   pumpTextureQueue();
+  };
+  tryCandidate(0);
+ }).catch(()=>{
+  textureQueue.push({src:pageUrl,success,failure});pumpTextureQueue();
+ });
+}
 function loadVisibleGalleryTextures(now){
  if(now-lastTextureScan<250)return;
  lastTextureScan=now;state.group.updateMatrixWorld(true);
@@ -252,7 +300,7 @@ function galleryMove(e){if(state.drag&&state.down){const dx=e.clientX-state.down
 function galleryUp(){if(!state.drag||!state.down)return;const d=state.down;state.drag=false;state.down=null;if(!d.moved&&d.target){const i=d.target.userData.index;if(state.selected===i){if(state.overview){$('overview').classList.remove('open');state.overview=false;clearSelection()}else openOverview(i)}else selectWork(i)}}
 function galleryWheel(e){if(state.selected!==null)return;e.preventDefault();state.group.rotation.y+=e.deltaY*.0015}
 function selectWork(i){state.selected=i;state.overview=false;$('gallery-hint').textContent='再次点击作品，查看详细介绍';state.meshes.forEach((m,j)=>{const chosen=j===i;gsap.to(m.position,{x:chosen?0:m.userData.base.x*1.75,y:chosen?0:m.userData.base.y*1.75,z:chosen?5:m.userData.base.z*1.75,duration:.8,ease:'power4.out'});gsap.to(m.scale,{x:chosen?Math.min(6,innerWidth/170):m.userData.baseScale.x,y:chosen?Math.min(4,innerHeight/150):m.userData.baseScale.y,duration:.8,ease:'power4.out'});m.material.opacity=chosen?1:.18})}
-function openOverview(i){state.overview=true;const w=works[i];$('overview-image').src=w.src;$('overview-title').textContent=w.title;$('overview-meta').textContent=w.category;$('overview-desc').textContent=w.desc;$('overview').classList.add('open')}
+function openOverview(i){state.overview=true;const w=works[i];const overviewImage=$('overview-image');overviewImage.removeAttribute('src');overviewImage.removeAttribute('srcset');overviewImage.dataset.originalSrc=w.src;$('overview-title').textContent=w.title;$('overview-meta').textContent=w.category;$('overview-desc').textContent=w.desc;$('overview').classList.add('open')}
 function clearSelection(){state.selected=null;state.overview=false;$('gallery-hint').textContent='拖动旋转 · 点击查看作品';state.meshes.forEach(m=>{gsap.to(m.position,{x:m.userData.base.x,y:m.userData.base.y,z:m.userData.base.z,duration:.7,ease:'power4.out'});gsap.to(m.scale,{x:m.userData.baseScale.x,y:m.userData.baseScale.y,duration:.7,ease:'power4.out'});m.material.opacity=1})}
 function initProjects(){
  const grid=$('project-grid');
@@ -267,7 +315,7 @@ function initProjects(){
   const imageUrl=new URL(w.src,document.baseURI).href;
   const stack=document.createElement('div');
   stack.className='project-stack';
-  stack.style.cssText='--stack-photo:url("'+imageUrl+'")';
+  stack.style.cssText='--stack-photo:none';
   ['back','mid'].forEach(layerName=>{
    const layer=document.createElement('div');
    layer.className='project-stack-layer stack-'+layerName;
@@ -277,7 +325,7 @@ function initProjects(){
   const media=document.createElement('div');
   media.className='project-media';
   const image=document.createElement('img');
-  image.src=imageUrl;
+  image.dataset.originalSrc=imageUrl;
   image.alt=w.title;
   image.loading='lazy';
   image.decoding='async';
@@ -399,95 +447,97 @@ function switchView(name,hash=true){const next=$(name);if(!next)return;const cur
 document.querySelectorAll('[data-view]').forEach(el=>el.addEventListener('click',()=>switchView(el.dataset.view)));document.querySelector('.wordmark').addEventListener('click',e=>{e.preventDefault();switchView('gallery')});$('menu-button').addEventListener('click',()=>{$('menu-panel').classList.toggle('open');$('menu-button').classList.toggle('open')});$('overview-close').addEventListener('click',()=>{$('overview').classList.remove('open');if(state.selected!==null)clearSelection()});$('overview').addEventListener('click',e=>{if(e.target===$('overview')){$('overview').classList.remove('open');if(state.selected!==null)clearSelection()}});document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('overview').classList.remove('open');$('menu-panel').classList.remove('open');$('menu-button').classList.remove('open');if(state.selected!==null)clearSelection()}});window.addEventListener('hashchange',()=>switchView(location.hash.slice(1)||'gallery',false));window.addEventListener('resize',()=>{[[state.renderer,state.camera],[state.aboutRenderer,state.aboutCamera]].forEach(([r,c])=>{if(r&&c){c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)}})});
 if(location.hash==='#projects')switchView('projects',false);else if(location.hash==='#about')switchView('about',false);else{activeView='gallery';initGallery();}$('dock').classList.add('ready');
 
-/* === Incremental image performance layer (original image paths and portfolio data stay unchanged) === */
-const IMAGE_SOURCE_BASE='https://raw.githubusercontent.com/hhuo09276-crypto/-my-website/main/';
-function getOriginalImageUrl(source){
- const value=String(source||'').trim();let path=value;
- if(value.startsWith('http://')||value.startsWith('https://')){
-  const marker='/images/';const index=value.indexOf(marker);
-  if(index<0)return value;
-  path=value.slice(index+1);
- }
- while(path.startsWith('/'))path=path.slice(1);
- if(!path.startsWith('images/')||path.split('/').some(part=>!part||part==='.'||part==='..'))return value;
- return IMAGE_SOURCE_BASE+path.split('/').map(encodeURIComponent).join('/');
-}
-/* The upload Worker is an API endpoint, not a Cloudflare Image Resizing endpoint.
-   Load the GitHub Pages asset directly, then retry once from raw.githubusercontent.com. */
+/* === Responsive photo delivery: originals remain unchanged; the browser uses generated WebP derivatives. === */
 function applyResponsiveImage(img,source,options={}){
  if(!img||!source)return;
  const pageUrl=new URL(source,document.baseURI).href;
  const rawUrl=getOriginalImageUrl(source);
- let fallbackUsed=false;
- img.removeAttribute('srcset');img.removeAttribute('sizes');
- img.addEventListener('error',()=>{
-  if(fallbackUsed||rawUrl===pageUrl)return;
-  fallbackUsed=true;
-  img.src=rawUrl;
-  const stack=img.closest('.project-stack');
-  if(stack)stack.style.setProperty('--stack-photo','url("'+rawUrl+'")');
- },{once:true});
- img.addEventListener('load',()=>{
-  if(img.naturalWidth>0)img.dataset.imageLoaded='true';
- });
- img.src=pageUrl;
+ const stack=img.closest('.project-stack');
+ let fallbackStage=0;
+ img.removeAttribute('srcset');img.removeAttribute('sizes');img.removeAttribute('src');
+ img.onerror=()=>{
+  if(fallbackStage===0&&img.dataset.usingVariant==='true'){
+   fallbackStage=1;img.dataset.usingVariant='false';
+   img.removeAttribute('srcset');img.removeAttribute('sizes');
+   img.src=pageUrl;
+   if(stack)stack.style.setProperty('--stack-photo','url("'+pageUrl+'")');
+   return;
+  }
+  if(fallbackStage<=1&&rawUrl!==pageUrl){
+   fallbackStage=2;img.src=rawUrl;
+   if(stack)stack.style.setProperty('--stack-photo','url("'+rawUrl+'")');
+  }
+ };
+ img.onload=()=>{
+  if(img.naturalWidth>0){
+   img.dataset.imageLoaded='true';
+   if(stack)stack.style.setProperty('--stack-photo','url("'+(img.currentSrc||img.src)+'")');
+  }
+ };
  img.width=1600;img.height=1200;
- img.loading=options.loading||'lazy';
- img.decoding='async';
- img.fetchPriority=options.fetchPriority||'low';
+ img.loading=options.loading||'lazy';img.decoding='async';img.fetchPriority=options.fetchPriority||'low';
  if(options.reserveFrame){img.style.width='100%';img.style.height='100%';img.style.objectFit='contain';}
-}
-/* Load same-origin textures first; use raw GitHub as one fallback, without the unsupported Worker image URL. */
-const queueTextureOriginal=queueTexture;
-queueTexture=function(source,success,failure){
- const pageUrl=new URL(source,document.baseURI).href;
- const rawUrl=getOriginalImageUrl(source);
- return queueTextureOriginal(pageUrl,success,()=>{
-  if(rawUrl!==pageUrl)return queueTextureOriginal(rawUrl,success,failure);
-  if(failure)failure();
+ imageVariantManifestPromise.then(manifest=>{
+  if(!img.isConnected)return;
+  const variants=getImageVariantEntries(source,manifest);
+  if(variants.length){
+   img.srcset=variants.map(item=>new URL('images-web/'+item.file,document.baseURI).href+' '+item.width+'w').join(', ');
+   img.sizes=options.sizes||'(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 32vw';
+   const target=matchMedia('(max-width:640px)').matches?800:1600;
+   const preferred=variants.find(item=>item.width>=target)||variants[variants.length-1];
+   img.dataset.usingVariant='true';
+   img.src=new URL('images-web/'+preferred.file,document.baseURI).href;
+  }else{
+   img.dataset.usingVariant='false';
+   img.src=pageUrl;
+  }
+ }).catch(()=>{
+  if(img.isConnected){img.dataset.usingVariant='false';img.src=pageUrl;}
  });
-};
-/* Add responsive variants after the original project cards and click handlers are created. */
+}
+/* Project page: first row eager, nearby cards promoted inside the real scroll container. */
 const initProjectsOriginal=initProjects;
 initProjects=function(){
  initProjectsOriginal();
  const grid=$('project-grid');if(!grid)return;
  const isMobile=matchMedia('(max-width:640px)').matches;
  const scrollRoot=$('project-scroll');
+ const eagerCount=isMobile?2:3;
  const nearViewportObserver='IntersectionObserver' in window
   ? new IntersectionObserver(entries=>entries.forEach(entry=>{
      if(!entry.isIntersecting)return;
-     const img=entry.target;
-     img.loading='eager';
-     nearViewportObserver.unobserve(img);
+     const img=entry.target;img.loading='eager';nearViewportObserver.unobserve(img);
     }),{root:scrollRoot,rootMargin:'900px 0px'})
   : null;
  grid.querySelectorAll('.project-card').forEach((card,index)=>{
-  const img=card.querySelector('.project-media img');if(!img||img.dataset.imageOptimized==='true')return;
-  const original=img.getAttribute('src');const stack=card.querySelector('.project-stack');
+  const img=card.querySelector('.project-media img');
+  if(!img||img.dataset.imageOptimized==='true')return;
+  const original=img.dataset.originalSrc||img.getAttribute('src');
+  const stack=card.querySelector('.project-stack');
   const media=card.querySelector('.project-media');
   if(media&&img.parentNode===media){
    const frame=document.createElement('picture');frame.className='project-image-frame';
    media.insertBefore(frame,img);frame.appendChild(img);
   }
-  applyResponsiveImage(img,original,{loading:isMobile&&index<2?'eager':'lazy',fetchPriority:isMobile&&index===0?'high':'low',reserveFrame:true});
-  if(stack)stack.style.setProperty('--stack-photo','url("'+img.src+'")');
-  if(nearViewportObserver&&!(isMobile&&index<2))nearViewportObserver.observe(img);
+  applyResponsiveImage(img,original,{
+   loading:index<eagerCount?'eager':'lazy',
+   fetchPriority:index===0?'high':'low',
+   sizes:isMobile?'92vw':'(max-width:1024px) 46vw, 32vw',
+   reserveFrame:true
+  });
+  if(nearViewportObserver&&index>=eagerCount)nearViewportObserver.observe(img);
   img.dataset.imageOptimized='true';
  });
 };
-/* The existing detail viewer keeps its behavior and receives a larger responsive variant. */
+/* Detail viewer requests the appropriate larger responsive display copy. */
 const openOverviewOriginal=openOverview;
 openOverview=function(index){
- openOverviewOriginal(index);const item=works[index];const img=$('overview-image');
- if(item&&img)applyResponsiveImage(img,item.src,{widths:[640,960,1200,1600],sizes:'(max-width: 640px) 92vw, 920px',fallbackWidth:1600,loading:'eager',fetchPriority:'high'});
+ openOverviewOriginal(index);
+ const item=works[index],img=$('overview-image');
+ if(item&&img)applyResponsiveImage(img,item.src,{sizes:'(max-width:640px) 92vw, 920px',loading:'eager',fetchPriority:'high'});
 };
-/* If the page is opened directly with #projects, hydrate the already-visible cards after
-   the responsive image layer is installed; this avoids hidden-page lazy-load timing issues. */
+/* Direct #projects navigation follows the same responsive image path. */
 if(activeView==='projects')requestAnimationFrame(()=>initProjects());
-/* Deliver the gallery backdrop at a bounded desktop resolution as well. */
-const galleryElement=$('gallery');
-if(galleryElement)galleryElement.style.backgroundImage='url("'+new URL('images/img_1796384795240833.png',document.baseURI).href+'")';
 
 </script>
 </body>
