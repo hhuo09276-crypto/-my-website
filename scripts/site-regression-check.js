@@ -163,16 +163,17 @@ check('Opening intro uses cache-busted scripts and 1080p-first MP4 with original
   has('src="assets/splash-intro-v05.mp4"') &&
   has('webkit-playsinline="true"'));
 
-check('Gallery background uses a lightweight display variant while keeping the original butterfly artwork',
-  has('#gallery{background-image:url("images-web/img_1796384795240833-2560.webp");') &&
+check('Gallery background uses a lightweight existing WebP derivative and keeps the original PNG',
   has('images-web/img_1796384795240833-2560.webp') &&
+  !has('background-image:url("images/img_1796384795240833.png")') &&
   fs.existsSync(path.join(root, 'images-web', 'img_1796384795240833-2560.webp')) &&
   fs.existsSync(path.join(root, 'images', 'img_1796384795240833.png')));
-check('Project photo stacks reuse the card image instead of requesting two extra photos',
-  has("stack.style.cssText='--stack-photo:url") &&
+check('Project photo stacks reuse the responsive card image rather than requesting separate image files',
+  has("stack.style.cssText='--stack-photo:none'") &&
   has("['back','mid'].forEach(layerName=>") &&
   has("layer.className='project-stack-layer stack-'+layerName") &&
-  has("stack.style.setProperty('--stack-photo','url(\"'+img.src+'\")')"));
+  has("img.currentSrc||img.src") &&
+  has("stack.style.setProperty('--stack-photo','url(\"'+(img.currentSrc||img.src)+'\")')"));
 check('Project cards do not apply blur filters over the photograph',
   has('backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent'));
 check('Mobile and desktop retain muted inline playback and release the main-page startup gate',
