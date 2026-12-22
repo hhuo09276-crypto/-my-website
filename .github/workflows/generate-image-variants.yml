@@ -1,0 +1,50 @@
+name: Generate responsive photo variants
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'images/**'
+      - 'scripts/make_web_variants.py'
+      - '.github/workflows/generate-image-variants.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: image-variants-main
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install image tooling
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Generate WebP display copies without changing originals
+        run: python scripts/make_web_variants.py --quality 92 --widths 800 1600 2560
+
+      - name: Commit generated variants
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add images-web
+          if git diff --cached --quiet; then
+            echo "No new image variants to commit."
+            exit 0
+          fi
+          git commit -m "Generate responsive WebP photo variants"
+          git push origin HEAD:main
