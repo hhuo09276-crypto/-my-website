@@ -31,6 +31,8 @@
     leaving=true;
     if(fallbackTimer)window.clearTimeout(fallbackTimer);
     video.pause();
+    // Release the intro gate; only now may the 3D gallery load and render.
+    window.dispatchEvent(new Event("site:intro-complete"));
     splash.classList.add("is-leaving");
     window.setTimeout(()=>splash.remove(),900);
   }
