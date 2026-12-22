@@ -1,0 +1,41 @@
+name: Build optimized intro video
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "assets/splash-intro-v05.mp4"
+      - ".github/workflows/optimize-intro-video.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  transcode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Create web playback version
+        run: |
+          ffmpeg -y -i assets/splash-intro-v05.mp4 \
+            -map 0:v:0 -an \
+            -vf "scale='min(1920,iw)':-2:flags=lanczos,format=yuv420p" \
+            -c:v libx264 -preset medium -crf 20 \
+            -profile:v high -level 4.1 -movflags +faststart \
+            assets/splash-intro-1080p.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=width,height,codec_name,avg_frame_rate,pix_fmt -of default=noprint_wrappers=1 assets/splash-intro-1080p.mp4
+      - name: Commit optimized playback file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/splash-intro-1080p.mp4
+          git commit -m "Add optimized intro video for smoother playback" || exit 0
+          git push origin HEAD:main
