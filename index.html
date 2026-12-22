@@ -139,10 +139,14 @@
 <script src="upload-config.js"></script>
 <script src="upload-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="intro.js?v=20261205-5"></script>
+<script src="intro.js?v=20261222-desktopfix1"></script>
 <script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// Do not initialize the 3D gallery while the full-screen intro is playing.
+if(document.getElementById('splash-intro')){
+ await new Promise(resolve=>window.addEventListener('site:intro-complete',resolve,{once:true}));
+}
+const THREE=await import('three');
+const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
 const works=[
  {src:'images/oriental-pearl-close.webp',title:'东方明珠 · 仰望',category:'城市建筑',desc:'从城市的近处抬头仰望，东方明珠在蓝天与云层之间形成清晰的垂直线条。'},
  {src:'images/lujiazui-day.webp',title:'陆家嘴 · 天际线',category:'城市风光',desc:'黄浦江对岸的城市天际线，在日光与云层之间展现建筑群的层次。'},
