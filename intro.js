@@ -81,7 +81,21 @@
     // Autoplay policy rejection is not a damaged media file. Keep the video
     // visible and let the user's tap start it instead of replacing it with art.
     if(error&&error.name==="NotAllowedError"){
-      status.textContent="浏览器暂不允许自动播放，点击视频画面即可播放";
+      // Try muted autoplay as a compatibility fallback. The default attempt is
+      // audible; browsers that block audible autoplay can still play the video.
+      video.muted=true;
+      updateSound();
+      status.textContent="浏览器限制自动播放声音，视频将静音播放；点击“开启声音”即可恢复";
+      const mutedPlayback=video.play();
+      if(mutedPlayback&&typeof mutedPlayback.catch==="function"){
+        mutedPlayback.catch(secondError=>{
+          if(secondError&&secondError.name==="NotAllowedError"){
+            status.textContent="点击视频画面开始播放，并可开启声音";
+          }else if(!(secondError&&secondError.name==="AbortError")){
+            switchToBackup("视频无法播放，点击图片进入影集");
+          }
+        });
+      }
       return;
     }
     if(error&&error.name==="AbortError")return;
@@ -107,8 +121,11 @@
       switchToBackup("视频暂时无法播放，点击图片进入影集");
     }
   });
-  video.addEventListener("stalled",()=>scheduleEndFallback(8000));
-  video.addEventListener("waiting",()=>scheduleEndFallback(10000));
+  // Buffering is not a playback failure. Do not replace the video with the
+  // ENTER artwork just because the network briefly stalls.
+  video.addEventListener("stalled",()=>{if(!imageShown&&!leaving)status.textContent="视频正在缓冲…";});
+  video.addEventListener("waiting",()=>{if(!imageShown&&!leaving)status.textContent="视频正在缓冲…";});
+  video.addEventListener("canplay",()=>{if(!imageShown&&!leaving)status.textContent="";});
 
   video.addEventListener("click",async()=>{
     if(imageShown||leaving||!video.paused)return;
@@ -149,9 +166,9 @@
     }
   });
 
-  updateSound();
   video.volume=.85;
-  video.muted=true;
+  video.muted=false;
+  updateSound();
   video.playsInline=true;
   video.setAttribute("playsinline","");
   video.setAttribute("webkit-playsinline","true");
