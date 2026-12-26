@@ -22,3 +22,5 @@ jobs:
           node-version: 20
       - name: Run static regression checks
         run: node scripts/site-regression-check.js
+      - name: Test intro playback fallback behavior
+        run: node scripts/intro-playback-check.js
