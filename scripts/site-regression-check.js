@@ -157,8 +157,8 @@ if (fs.existsSync(introPath)) {
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
 check('Opening intro uses cache-busted scripts and 1080p-first MP4 with original 4K fallback',
   has('href="intro.css?v=20261222-mediafix1"') &&
-  has('src="intro.js?v=20261226-playbackfix1"') &&
-  has('preload="auto"') && has('autoplay muted playsinline') &&
+  has('src="intro.js?v=20261226-desktop-smooth-audio1"') &&
+  has('preload="auto"') && has('autoplay playsinline') &&
   has('src="assets/splash-intro-1080p.mp4"') &&
   has('src="assets/splash-intro-v05.mp4"') &&
   has('webkit-playsinline="true"'));
@@ -176,10 +176,12 @@ check('Project photo stacks reuse the responsive card image rather than requesti
   has("stack.style.setProperty('--stack-photo','url(\"'+(img.currentSrc||img.src)+'\")')"));
 check('Project cards do not apply blur filters over the photograph',
   has('backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent'));
-check('Mobile and desktop retain muted inline playback and release the main-page startup gate',
+check('Mobile and desktop request audible inline autoplay with muted-policy fallback and release the main-page startup gate',
   !fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('mobileLightMode') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.playsInline=true') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.autoplay=true') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.muted=false') &&
+  fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.muted=true') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('window.__siteIntroCompleted=true') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('video.addEventListener("waiting"') &&
   fs.readFileSync(path.join(root, 'intro.js'), 'utf8').includes('const playback=video.play()'));
