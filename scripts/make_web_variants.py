@@ -81,7 +81,7 @@ def process(path: Path, out: Path, widths: list[int], quality: int,
 
         variants = []
         for width, height in sizes_for(*image.size, widths):
-            filename = f"{path.stem}-{max(width, height)}.webp"
+            filename = f"{path.stem}-lossless-{max(width, height)}.webp"
             destination = out / filename
             item = {"file": filename, "width": width, "height": height}
             if destination.exists() and not force:
@@ -117,7 +117,7 @@ def main():
     parser = argparse.ArgumentParser(description="生成网页展示用 WebP 图片，原图保持不变")
     parser.add_argument("--src", default="images")
     parser.add_argument("--out", default="images-web")
-    parser.add_argument("--widths", type=int, nargs="+", default=[800, 1600, 2560])
+    parser.add_argument("--widths", type=int, nargs="+", default=[480, 800, 1200, 1600, 2048, 2560])
     parser.add_argument("--quality", type=int, default=95)
     parser.add_argument("--lossless", action="store_true")
     parser.add_argument("--force", action="store_true")
