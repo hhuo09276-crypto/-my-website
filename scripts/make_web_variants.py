@@ -70,6 +70,9 @@ def audit(files):
 
 def process(path: Path, out: Path, widths: list[int], quality: int,
             lossless: bool, force: bool, dry_run: bool):
+    if force:
+        for stale in out.glob(f"{path.stem}-lossless-*.webp"):
+            stale.unlink(missing_ok=True)
     with Image.open(path) as original:
         original_size = original.size
         image = ImageOps.exif_transpose(original)
@@ -81,7 +84,7 @@ def process(path: Path, out: Path, widths: list[int], quality: int,
 
         variants = []
         for width, height in sizes_for(*image.size, widths):
-            filename = f"{path.stem}-lossless-{max(width, height)}.webp"
+            filename = f"{path.stem}-q{quality}-{max(width, height)}.webp"
             destination = out / filename
             item = {"file": filename, "width": width, "height": height}
             if destination.exists() and not force:
