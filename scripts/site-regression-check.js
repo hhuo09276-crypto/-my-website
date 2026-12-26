@@ -157,7 +157,7 @@ if (fs.existsSync(introPath)) {
 const introVideoPath = path.join(root, 'assets', 'splash-intro-v05.mp4');
 check('Opening intro uses cache-busted scripts and 1080p-first MP4 with original 4K fallback',
   has('href="intro.css?v=20261222-mediafix1"') &&
-  has('src="intro.js?v=20261222-mediafix1"') &&
+  has('src="intro.js?v=20261226-playbackfix1"') &&
   has('preload="auto"') && has('autoplay muted playsinline') &&
   has('src="assets/splash-intro-1080p.mp4"') &&
   has('src="assets/splash-intro-v05.mp4"') &&
