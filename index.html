@@ -62,7 +62,7 @@
 </head>
 <body>
 <div id="splash-intro" role="dialog" aria-modal="true" aria-label="网站开场动画">
- <video id="splash-intro-video" autoplay muted playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-player-fullscreen="false" preload="auto" fetchpriority="high" disablepictureinpicture>
+ <video id="splash-intro-video" autoplay playsinline webkit-playsinline="true" x5-playsinline="true" x5-video-player-type="h5-page" x5-video-player-fullscreen="false" preload="auto" fetchpriority="high" disablepictureinpicture>
   <source src="assets/splash-intro-1080p.mp4" type="video/mp4">
   <source src="assets/splash-intro-v05.mp4" type="video/mp4">
  </video>
@@ -142,7 +142,7 @@
 <script src="upload-config.js"></script>
 <script src="upload-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="intro.js?v=20261226-playbackfix1" onerror="window.__siteIntroCompleted=true;document.getElementById('splash-intro')?.remove();window.dispatchEvent(new Event('site:intro-complete'))"></script>
+<script src="intro.js?v=20261226-desktop-smooth-audio1" onerror="window.__siteIntroCompleted=true;document.getElementById('splash-intro')?.remove();window.dispatchEvent(new Event('site:intro-complete'))"></script>
 <script type="module">
 // Do not initialize the 3D gallery while the full-screen intro is playing.
 if(document.getElementById('splash-intro')&&!window.__siteIntroCompleted){
