@@ -57,9 +57,14 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 
 (async () => {
   // A policy rejection must leave the video screen available for a user gesture.
+  let autoplayCalls = 0;
   const autoplay = boot(() => {
-    const error = new Error("autoplay blocked"); error.name = "NotAllowedError";
-    return Promise.reject(error);
+    autoplayCalls += 1;
+    if (autoplayCalls === 1) {
+      const error = new Error("autoplay blocked"); error.name = "NotAllowedError";
+      return Promise.reject(error);
+    }
+    return Promise.resolve();
   });
   await tick();
   assert.equal(autoplay.elements["splash-intro"].classList.contains("is-image-screen"), false);
