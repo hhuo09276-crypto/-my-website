@@ -63,7 +63,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   });
   await tick();
   assert.equal(autoplay.elements["splash-intro"].classList.contains("is-image-screen"), false);
-  assert.match(autoplay.elements["splash-intro-status"].textContent, /点击视频画面/);
+  assert.equal(autoplay.video.muted, true);
+  assert.match(autoplay.elements["splash-intro-status"].textContent, /限制自动播放声音/);
 
   // A media error on the first MP4 must switch to the second source.
   const fallback = boot(() => Promise.resolve());
@@ -77,6 +78,17 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   fallback.video.emit("error");
   assert.equal(fallback.elements["splash-intro"].classList.contains("is-image-screen"), true);
   assert.equal(fallback.elements["splash-intro-image-screen"].attrs["aria-hidden"], "false");
+
+  // The intro requests audible autoplay by default; browsers may reject it.
+  const audible = boot(() => Promise.resolve());
+  assert.equal(audible.video.muted, false);
+  assert.equal(audible.video.volume, 0.85);
+
+  // Buffering must not trigger the ENTER fallback.
+  const buffering = boot(() => Promise.resolve());
+  buffering.video.emit("waiting");
+  assert.equal(buffering.elements["splash-intro"].classList.contains("is-image-screen"), false);
+  assert.match(buffering.elements["splash-intro-status"].textContent, /缓冲/);
 
   // ENTER must still release the gallery startup gate.
   const enter = boot(() => Promise.resolve());
